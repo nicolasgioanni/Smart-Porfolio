@@ -3,6 +3,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -20,6 +21,7 @@ const boundaries = vi.hoisted(() => ({ runCommand: vi.fn(), download: vi.fn(), e
 vi.mock("../lib/localAutomation.mjs", async (original) => ({ ...await original(), runCommand: boundaries.runCommand }));
 vi.mock("./artifactTransport.mjs", async (original) => ({ ...await original(), downloadArtifact: boundaries.download, extractArtifact: boundaries.extract }));
 
+const installedWranglerVersion = createRequire(import.meta.url)("wrangler/package.json").version;
 const execute = promisify(execFile);
 const projectRoot = path.resolve(import.meta.dirname, "../..");
 const temporary = [];
@@ -86,14 +88,14 @@ function receiptDigests() {
   ].map((name) => [name, "a".repeat(64)]));
 }
 
-// Mirrors writeOutput and the Pages deploy records in Wrangler 4.160.1; provider values are fixtures.
+// Mirrors writeOutput and the Pages deploy records in Wrangler 4.172.1; provider values are fixtures.
 function deploymentOutput({ target = "production", sourceSha, mutate = (records) => records } = {}) {
   const timestamp = "2026-10-12T00:00:00.000Z";
   const records = [
     {
       type: "wrangler-session",
       version: 1,
-      wrangler_version: "4.160.1",
+      wrangler_version: installedWranglerVersion,
       command_line_args: pagesDeploymentArguments({ target, sourceSha }),
       log_file_path: "/tmp/wrangler.log",
       timestamp
@@ -203,7 +205,7 @@ async function deploymentFixture({ mutateConfig, target = "production" } = {}) {
     toolchain: {
       node: process.version,
       next: "16.4.6",
-      wrangler: "4.160.1",
+      wrangler: installedWranglerVersion,
       compatibilityDate: "2026-08-27",
       compatibilityFlags: [],
       lockfileHash: digest(await readFile(path.join(root, "package-lock.json")))
@@ -386,18 +388,20 @@ describe("deployment admission and provider evidence", () => {
     expect(() => assertDeploymentAcceptance(prPlan, acceptance, reference)).toThrow("ineligible");
   });
 
-  it("accepts only the pinned Wrangler 4.160.1 three-record JSONL result", () => {
+  it("accepts the installed Wrangler release and rejects unreviewed versions and malformed records", () => {
     const sourceSha = "a".repeat(40);
     expect(parseDeploymentOutput(deploymentOutput({ sourceSha }), { target: "production", sourceSha })).toBe(deploymentUrl);
     const withoutAlias = deploymentOutput({ sourceSha, mutate: (records) => records.map((record) => { const copy = { ...record }; delete copy.alias; return copy; }) });
     expect(parseDeploymentOutput(withoutAlias, { target: "production", sourceSha })).toBe(deploymentUrl);
     for (const mutate of [
       (records) => [...records, { type: "notice" }],
-      (records) => [{ ...records[0], wrangler_version: "4.160.2" }, ...records.slice(1)],
+      (records) => [{ ...records[0], wrangler_version: "4.160.1" }, ...records.slice(1)],
       (records) => [{ ...records[0], command_line_args: ["pages", "deploy"] }, ...records.slice(1)],
       (records) => [{ ...records[0], extra: true }, ...records.slice(1)],
       (records) => records.map((record) => record.url ? { ...record, url: record.url.replace("pages.dev", "pagesXdev") } : record),
       (records) => [...records.slice(0, 2), { ...records[2], alias: "https://develop.smart-portfolio-bds.pagesXdev" }],
+      (records) => [...records.slice(0, 2), { ...records[2], deployment_id: "ffffffff-89ab-4cde-8fab-0123456789ab" }],
+      (records) => [...records.slice(0, 2), { ...records[2], environment: "preview" }],
       (records) => [...records.slice(0, 2), { ...records[2], deployment_trigger: { metadata: { commit_hash: "b".repeat(40) } } }]
     ]) {
       expect(() => parseDeploymentOutput(deploymentOutput({ sourceSha, mutate }), { target: "production", sourceSha })).toThrow();

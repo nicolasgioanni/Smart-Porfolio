@@ -241,6 +241,22 @@ test("@mobile-video keeps a genuinely constrained coarse-pointer popup speed men
   }
 });
 
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true });
+
+  test("@mobile-video opens the enlarged player with touch after scrolling", async ({ page }) => {
+    await page.goto("/research");
+    await settleLayout(page);
+    const inline = inlinePlayer(page);
+    await inline.evaluate((element) => element.scrollIntoView({ behavior: "smooth", block: "center" }));
+    await inline.tap({ position: { x: 12, y: 12 } });
+    await expect(inline).toHaveAttribute("data-controls-visible", "true");
+    await inline.getByRole("button", { name: "Open video settings" }).tap();
+    await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).tap();
+    await expect(page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" })).toBeVisible();
+  });
+});
+
 test("@mobile-video animates CytoCV popup captions through a nested native fullscreen fallback", async ({ page }) => {
   test.slow();
   await page.goto("/research");

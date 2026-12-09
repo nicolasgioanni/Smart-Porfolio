@@ -7,7 +7,7 @@ Local commands validate repository behavior and local emulation only. They do no
 ## Prerequisites
 
 - Git, to clone the repository and create focused branches or worktrees.
-- Node.js 22.13 or newer. Node.js 22 matches `.nvmrc` and GitHub Actions.
+- Node.js ^22.22.2, ^24.15.0, or >=26.0.0. Node.js 22 matches `.nvmrc` and GitHub Actions.
 - npm.
 - PowerShell for the Windows convenience commands, or Node.js for the cross-platform equivalents.
 - Chromium installed through Playwright when running browser regressions.
@@ -21,7 +21,7 @@ This is an npm project, so it does not use Python's `requirements.txt` conventio
 | File | Role |
 | --- | --- |
 | `.nvmrc` | Selects the supported Node.js major release: Node 22. |
-| `package.json` | Declares the supported Node.js minimum, direct dependencies, development tools, and project commands. |
+| `package.json` | Declares the supported Node.js range, direct dependencies, development tools, and project commands. |
 | `package-lock.json` | Locks the complete dependency tree consumed by `npm ci` locally and in GitHub Actions. |
 
 Use [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/) for a clean, reproducible install. It removes an existing `node_modules` directory and fails when the lockfile and manifest are out of sync; use `npm install` only when intentionally changing dependencies and commit the matching lockfile update.
@@ -81,7 +81,7 @@ npm run setup:local:node
 Setup performs the following work:
 
 1. Finds the project root and checks Node.js and npm.
-2. Stops when Node.js is older than 22.13.
+2. Stops when Node.js falls outside the supported range.
 3. Creates `.env` from `.env.example` only when `.env` does not exist.
 4. Reuses a valid dependency installation when package, setup, Node.js, and npm identities match.
 5. Runs `npm ci` when the lockfile exists and installation is required.

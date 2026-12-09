@@ -423,7 +423,7 @@ describe("contact route", () => {
     expect(screen.getByText("0 of 2 acknowledgments checked")).toBeInTheDocument();
     expect(submit).toBeDisabled();
     if (!cards[0] || !cards[1]) throw new Error("Expected two acknowledgment cards.");
-    const contactTerms = screen.getByRole("link", { name: "Contact & Communication Terms (opens in a new tab)" });
+    const contactTerms = screen.getByRole("link", { name: /Contact & Communication Terms\s*\(opens in a new tab\)/ });
     fireEvent.click(contactTerms);
     expect(checkboxes[0]).not.toBeChecked();
     expect(cards[0]).toHaveAttribute("data-checked", "false");

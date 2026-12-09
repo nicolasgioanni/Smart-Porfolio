@@ -124,7 +124,7 @@ export async function validateInfrastructureOwnership() {
     const [main, lock] = await Promise.all([source(state, "main.tf"), source(state, ".terraform.lock.hcl")]);
     assert.match(main, /backend "remote" \{\}/, `${state} must require an explicitly configured remote backend for an authorized adoption`);
     assert.doesNotMatch(main, /terraform_remote_state|provider\s+"[^"\n]+"\s*\{[^}]*alias/s, `${state} must not couple to another state or provider alias`);
-    assert.match(lock, /version\s+=\s+"(?:5\.27\.0|6\.13\.0)"/, `${state} must retain a reviewed provider version`);
+    assert.match(lock, /version\s+=\s+"(?:5\.29\.0|6\.13\.0)"/, `${state} must retain a reviewed provider version`);
   }
   const governance = await source("github-governance", "main.tf");
   assert.match(governance, /resource "github_repository_ruleset" "permanent_branches"/);

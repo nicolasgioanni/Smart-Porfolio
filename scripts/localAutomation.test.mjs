@@ -13,6 +13,7 @@ import {
   generatedContentRelativePath,
   isDependencyInstallCurrent,
   isGeneratedContentStale,
+  isSupportedNodeVersion,
   setupStateRelativePath,
   writeGeneratedContentState,
   writeSetupState
@@ -33,6 +34,15 @@ afterEach(async () => {
 });
 
 describe("local automation helpers", () => {
+  it("accepts only supported stable Node.js versions", () => {
+    for (const version of ["22.22.2", "v22.23.3", "24.15.0", "24.16.1", "26.0.0", "27.1.0"]) {
+      expect(isSupportedNodeVersion(version), version).toBe(true);
+    }
+    for (const version of ["22.22.1", "23.0.0", "24.14.9", "25.0.0", "20.19.0", "26.0.0-rc.1", "invalid"]) {
+      expect(isSupportedNodeVersion(version), version).toBe(false);
+    }
+  });
+
   it("finds a project root by package.json", async () => {
     const projectRoot = await createTemporaryProject();
     const childDirectory = path.join(projectRoot, "nested", "child");

@@ -96,10 +96,13 @@ export function ensureCommand(command, label = command) {
   return version;
 }
 
-export function getNodeMajorVersion(nodeVersion = process.versions.node) {
-  const majorText = nodeVersion.replace(/^v/, "").split(".")[0];
-  const majorVersion = Number(majorText);
-  return Number.isFinite(majorVersion) ? majorVersion : 0;
+export function isSupportedNodeVersion(nodeVersion = process.versions.node) {
+  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(nodeVersion);
+  if (!match) return false;
+  const [, major, minor, patch] = match.map(Number);
+  if (major === 22) return minor > 22 || (minor === 22 && patch >= 2);
+  if (major === 24) return minor >= 15;
+  return major >= 26;
 }
 
 export function hasDependencyInstall(projectRoot) {

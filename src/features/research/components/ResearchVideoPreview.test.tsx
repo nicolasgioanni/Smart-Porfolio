@@ -788,6 +788,25 @@ describe("ResearchVideoPreview", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Close video for Example Research" }));
   });
 
+  it("retains touch settings when the trigger blurs without a related focus target during a press", async () => {
+    const { container } = render(<ResearchVideoPreview poster={graphicalAbstract} title="Example Research" video={video} />);
+    const playerRoot = getInlinePlayer(container);
+    fireTouchSurface(playerRoot);
+    const trigger = screen.getByRole("button", { name: "Open video settings" });
+    fireEvent.pointerDown(trigger, { pointerType: "touch" });
+    fireEvent.click(trigger);
+    const settings = screen.getByRole("group", { name: "Video settings" });
+    const expand = within(settings).getByRole("button", { name: "Open enlarged player" });
+    act(() => trigger.focus());
+
+    fireEvent.pointerDown(expand, { pointerType: "touch" });
+    await act(async () => trigger.blur());
+    expect(settings).toHaveAttribute("data-open", "true");
+    fireEvent.pointerUp(expand, { pointerType: "touch" });
+    fireEvent.click(expand);
+    expect(await screen.findByRole("dialog", { name: "Example Research supplementary workflow video" })).toBeVisible();
+  });
+
   it("keeps the outgoing timeline when an enlarged player is closed before its metadata arrives", async () => {
     const { container } = render(<ResearchVideoPreview poster={graphicalAbstract} title="Example Research" video={video} />);
     const inlinePlayer = getInlineVideo(container);
