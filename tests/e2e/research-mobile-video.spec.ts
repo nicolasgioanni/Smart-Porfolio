@@ -1,6 +1,6 @@
 import { allowBrowserConsoleMessage, captureBrowserConsole, expectNoBrowserConsoleIssues } from "./browserConsole";
 import { expect, test, type Locator, type Page } from "./browserTest";
-import { settleLayout } from "./settleLayout";
+import { settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { reloadWithStoredTheme } from "./themePreference";
 import { expectSettingsActiveViewFit, expectSettingsFocusGutter } from "./videoSettings";
 
@@ -58,7 +58,12 @@ async function setCue(video: Locator, currentTime: number) {
 }
 
 async function wakeTouchControls(player: Locator) {
-  await player.scrollIntoViewIfNeeded();
+  await settlePageEntryMotion(player.page());
+  // The document uses smooth scrolling. Playwright can return from
+  // scrollIntoViewIfNeeded while WebKit is still moving the page, leaving a
+  // later mouse press and release over different settings rows. Centering
+  // instantly makes this setup complete before interacting with the player.
+  await player.evaluate((element) => element.scrollIntoView({ behavior: "instant", block: "center" }));
   if (await player.getAttribute("data-controls-visible") === "true") return;
   await player.evaluate((element) => {
     for (const type of ["pointerdown", "pointerup"] as const) {
@@ -66,6 +71,17 @@ async function wakeTouchControls(player: Locator) {
     }
   });
   await expect(player).toHaveAttribute("data-controls-visible", "true");
+}
+
+async function settleSettingsMenu(settings: Locator) {
+  await expect(settings).toHaveAttribute("data-open", "true");
+  await settings.evaluate(async (menu) => {
+    const finiteAnimations = menu.getAnimations({ subtree: true }).filter((animation) => {
+      const iterations = animation.effect?.getTiming().iterations;
+      return typeof iterations === "number" && Number.isFinite(iterations);
+    });
+    await Promise.all(finiteAnimations.map((animation) => animation.finished.catch(() => undefined)));
+  });
 }
 
 async function rejectContainerFullscreen(player: Locator) {
@@ -145,6 +161,7 @@ test("@mobile-video fits the active settings view through phone widths and short
   await page.setViewportSize({ height: 844, width: 390 });
   await wakeTouchControls(player);
   await player.getByRole("button", { name: "Open video settings" }).click();
+  await settleSettingsMenu(settings);
   await settings.getByRole("button", { name: "Open enlarged player" }).click();
   const popup = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });
   const popupPlayer = popup.getByTestId("research-video-player");
@@ -209,6 +226,7 @@ test("@mobile-video keeps a genuinely constrained coarse-pointer popup speed men
     await inline.getByRole("button", { name: "Open video settings" }).tap();
     const inlineSettings = inline.getByTestId("video-settings");
     await inlineSettings.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+    await settleSettingsMenu(inlineSettings);
     await inlineSettings.getByRole("button", { name: "Open enlarged player" }).click();
     const popup = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });
     const player = popup.getByTestId("research-video-player");
@@ -257,6 +275,19 @@ test.describe("touch navigation", () => {
   });
 });
 
+test("@mobile-video opens the enlarged player with a mouse after an interrupted smooth scroll", async ({ page }) => {
+  await page.goto("/research");
+  await settleLayout(page);
+  await settlePageEntryMotion(page);
+  const inline = inlinePlayer(page);
+  await inline.evaluate((element) => element.scrollIntoView({ behavior: "smooth", block: "center" }));
+  await wakeTouchControls(inline);
+  await inline.getByRole("button", { name: "Open video settings" }).click();
+  await settleSettingsMenu(inline.getByTestId("video-settings"));
+  await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click();
+  await expect(page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" })).toBeVisible();
+});
+
 test("@mobile-video animates CytoCV popup captions through a nested native fullscreen fallback", async ({ page }) => {
   test.slow();
   await page.goto("/research");
@@ -265,6 +296,7 @@ test("@mobile-video animates CytoCV popup captions through a nested native fulls
   const inline = inlinePlayer(page);
   await wakeTouchControls(inline);
   await inline.getByRole("button", { name: "Open video settings" }).click();
+  await settleSettingsMenu(inline.getByTestId("video-settings"));
   await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click();
 
   const popup = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });

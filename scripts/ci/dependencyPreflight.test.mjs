@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment node
+
+import { describe, expect, it, vi } from "vitest";
+import { configDefaults } from "vitest/config";
 import { pullRequestPaths, selectPreflightChecks, runPreflightChecks } from "./dependencyPreflight.mjs";
 import { repository } from "./plan.mjs";
 
@@ -15,6 +18,21 @@ function runGit(root, ...args) {
 }
 
 describe("dependency preflight selection", () => {
+  it("retains Vitest's default diagnostics outside the machine-report preflight", async () => {
+    try {
+      vi.stubEnv("PORTFOLIO_PREFLIGHT_REPORT", undefined);
+      vi.resetModules();
+      const normal = (await import("../../vitest.config.ts")).default;
+      expect(normal.test.reporters).toEqual(configDefaults.reporters);
+      vi.stubEnv("PORTFOLIO_PREFLIGHT_REPORT", "json");
+      vi.resetModules();
+      const preflight = (await import("../../vitest.config.ts")).default;
+      expect(preflight.test.reporters).toEqual([["json", { stdout: true }]]);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
   it("selects dependency and workflow changes including removed rename names", () => {
     expect(selectPreflightChecks(pullRequestPaths({ candidate, environment, event, projectRoot: ".", runGit }))).toEqual(["npm"]);
     for (const name of ["package.json", ".github/workflows/ci.yml", "infra/states/x/main.tf", "scripts/security/tools.json"]) expect(selectPreflightChecks([name])).not.toEqual([]);
