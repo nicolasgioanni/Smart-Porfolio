@@ -853,7 +853,9 @@
 }
 
 .home-experience-group__mark--image {
+  overflow: visible;
   border: 0;
+  border-radius: 0;
   background: transparent;
 }
 

@@ -30,6 +30,7 @@ import { selectThemeWithChooser } from "./themePreference";
 import { formatProfileOverviewDateRange } from "../../src/lib/formatting/profileContent";
 import { getExperienceModeContent } from "../../src/features/experience/content/experienceNarratives";
 import { selectExperienceDetailContent } from "../../src/features/experience/content/selectExperienceDetailContent";
+import { selectHomeContent } from "../../src/features/home/content/selectHomeContent";
 
 test.beforeEach(async ({ page }) => {
   captureBrowserConsole(page);
@@ -126,6 +127,83 @@ async function expectRenderedExperienceMetadata(page: Page) {
 }
 
 test.describe("Experience showcase", () => {
+  for (const width of [1280, 390]) {
+    test(`renders employer artwork without a frame in every palette at ${width}px`, async ({ page }) => {
+      const content = readGeneratedPortfolioContent();
+      const home = selectHomeContent(content);
+      const groupedLogos = new Map<string, string | undefined>();
+      for (const item of home.experience) {
+        const key = item.organization.trim().toLowerCase();
+        if (!groupedLogos.has(key)) groupedLogos.set(key, item.organizationLogo);
+        else if (groupedLogos.get(key) == null) groupedLogos.set(key, item.organizationLogo);
+      }
+      const currentLogo = home.profileOverview.currentWork?.logo?.src;
+      const expected = {
+        current: currentLogo ? [currentLogo] : [],
+        home: Array.from(groupedLogos.values()).map((src) => src ?? null),
+        experience: selectExperienceDetailContent(content).map((item) => item.organizationLogo ?? null)
+      };
+
+      await page.setViewportSize({ width, height: 900 });
+      for (const pathname of ["/", "/experience"]) {
+        await page.goto(pathname);
+        await settleLayout(page);
+        await settlePageEntryMotion(page);
+
+        for (const theme of ["navy", "light", "dark"] as const) {
+          await selectThemeWithChooser(page, theme);
+          const marks = await page.locator(
+            ".profile-overview__current-work .profile-overview__affiliation-mark, " +
+              ".home-experience-group__mark, .experience-card__mark"
+          ).evaluateAll((elements) => elements.map((element) => {
+            const style = getComputedStyle(element);
+            const image = element.querySelector("img");
+            const imageStyle = image ? getComputedStyle(image) : null;
+            const rect = element.getBoundingClientRect();
+            const imageRect = image?.getBoundingClientRect();
+            return {
+              kind: element.classList.contains("profile-overview__affiliation-mark") ? "current" :
+                element.classList.contains("home-experience-group__mark") ? "home" : "experience",
+              src: image?.getAttribute("src") ?? null,
+              background: style.backgroundColor,
+              border: style.borderWidth,
+              radius: style.borderRadius,
+              overflow: style.overflow,
+              padding: style.padding,
+              shadow: style.boxShadow,
+              outline: style.outlineStyle,
+              imageFit: imageStyle?.objectFit,
+              imageRadius: imageStyle?.borderRadius,
+              width: rect.width,
+              height: rect.height,
+              imageWidth: imageRect?.width,
+              imageHeight: imageRect?.height
+            };
+          }));
+
+          for (const kind of pathname === "/" ? ["current", "home"] as const : ["experience"] as const) {
+            expect(marks.filter((mark) => mark.kind === kind).map((mark) => mark.src)).toEqual(expected[kind]);
+          }
+          for (const mark of marks.filter((item) => item.src)) {
+            expect(mark.background).toBe("rgba(0, 0, 0, 0)");
+            expect(mark.border).toBe("0px");
+            expect(mark.radius).toBe("0px");
+            expect(mark.overflow).toBe("visible");
+            expect(mark.padding).toBe("0px");
+            expect(mark.shadow).toBe("none");
+            expect(mark.outline).toBe("none");
+            expect(mark.imageFit).toBe("contain");
+            expect(mark.imageRadius).toBe("0px");
+            expect(mark.width).toBeGreaterThan(0);
+            expect(mark.height).toBeCloseTo(mark.width, 0);
+            expect(mark.imageWidth ?? 0).toBeCloseTo(mark.width, 0);
+            expect(mark.imageHeight ?? 0).toBeCloseTo(mark.height, 0);
+          }
+        }
+      }
+    });
+  }
+
   test("stacks each rendered date above its location without overflow", async ({ page }) => {
     await page.clock.install({ time: new Date("2026-10-15T12:00:00") });
 
