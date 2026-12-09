@@ -382,7 +382,7 @@ describe("strict XLSX download boundary", () => {
     expect(requestHeaders.has("cookie")).toBe(false);
     expect(generated.metadata.sourceMode).toBe("remote");
     expect(generated.profile.experienceSummary).toBe(
-      "My experience spans engineering with the DoW Chief Digital & Artificial Intelligence Office (CDAO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
+      "My experience spans engineering with the DoW Super Intelligence Office (SIO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
     );
     expect(generated.metadata.sources.resume).toBe("template");
     expect(logs.join("\n")).not.toContain(workbookUrl);
@@ -1103,9 +1103,15 @@ describe("XLSX workbook structure and cells", () => {
   });
 
   it("accepts the canonical Experience schema with validated links", async () => {
-    const sheets = await parsePortfolioWorkbook(await createWorkbookBytes());
+    const bytes = await createWorkbookBytes({
+      mutate: (workbook) => {
+        const worksheet = getWorksheet(workbook, "experience");
+        worksheet.getCell(3, findColumn(worksheet, "links")).value = "Example=https://example.com";
+      }
+    });
+    const sheets = await parsePortfolioWorkbook(bytes);
 
-    expect(sheets.experience[1]).toHaveProperty("links", "Tech.Treasury.Gov=https://tech.treasury.gov");
+    expect(sheets.experience[1]).toHaveProperty("links", "Example=https://example.com");
   });
 
   it("accepts the temporary exact legacy Experience schema without links", async () => {

@@ -67,7 +67,7 @@ const experienceContentFixture: ExperienceItem[] = [
   title: `Experience ${index + 1}`,
   organization:
     index === 0
-      ? "DoW Chief Digital & Artificial Intelligence Office (CDAO)"
+      ? "DoW Super Intelligence Office (SIO)"
       : index === 1
         ? "Treasury"
         : index < 4
@@ -75,7 +75,7 @@ const experienceContentFixture: ExperienceItem[] = [
           : "Research lab",
   bullets: [],
   skills: [],
-  links: index === 1 ? [{ label: "Tech.Treasury.Gov", url: "https://tech.treasury.gov" }] : [],
+  links: [],
   featured: true,
   showOnHome: true,
   detailOrder: index + 1
@@ -132,7 +132,7 @@ describe("skeleton source contracts", () => {
 
     expect(experienceFallback).not.toBeNull();
     expect(experienceFallback?.description).toBe(
-      "My experience spans engineering with the DoW Chief Digital & Artificial Intelligence Office (CDAO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
+      "My experience spans engineering with the DoW Super Intelligence Office (SIO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
     );
     expect(resolveRouteHeaderContent(siteRoutes.experience, { profile: { experienceSummary: generatedSummary } })?.description).toBe(
       generatedSummary
@@ -176,8 +176,8 @@ describe("skeleton source contracts", () => {
       experience.map((item) => getExperienceModeContent(item, "overview").sections.length)
     );
     expect(experienceSkeletonProfiles.map((profile) => profile.metadataLines)).toEqual([2, 2, 2, 2, 2, 2]);
-    expect(experienceSkeletonProfiles.map((profile) => profile.summaryLines)).toEqual([1, 0, 2, 2, 2, 2]);
-    expect(experienceSkeletonProfiles.map((profile) => profile.resourceCount)).toEqual([0, 1, 0, 0, 0, 0]);
+    expect(experienceSkeletonProfiles.map((profile) => profile.summaryLines)).toEqual([0, 0, 2, 2, 2, 2]);
+    expect(experienceSkeletonProfiles.map((profile) => profile.resourceCount)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it("matches the visible Home identity rows and organization-group role silhouettes from fixture content", () => {

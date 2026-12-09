@@ -25,6 +25,9 @@ test.describe("progressive enhancement", () => {
         await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
       }
 
+      await page.goto("/experience");
+      await expect(page.locator(".experience-card__badges")).toHaveCount(0);
+
       await page.goto("/projects");
       const credit = page.getByRole("link", { name: "Parth Gupta" });
       await expect(credit).toBeVisible();
