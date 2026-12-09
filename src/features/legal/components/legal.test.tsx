@@ -8,14 +8,13 @@ import PrivacyPage, { generateMetadata as generatePrivacyMetadata } from "@/app/
 import SecurityPage, { generateMetadata as generateSecurityMetadata } from "@/app/security/page";
 import TermsPage, { generateMetadata as generateTermsMetadata } from "@/app/terms/page";
 import { resolveLegalEffectiveDate } from "@/features/legal/components/LegalDocument";
-import { getPortfolioContent } from "@/lib/content/getPortfolioContent";
 
 const siteSettingsTemplate = readFileSync(
   path.join(process.cwd(), "src", "content", "templates", "site_settings.csv"),
   "utf8"
 );
 const termsEffectiveDate = resolveLegalEffectiveDate("2026-09-13");
-const securityEffectiveDate = resolveLegalEffectiveDate(getPortfolioContent().siteSettings.legalEffectiveDate);
+const securityEffectiveDate = resolveLegalEffectiveDate("2026-12-08");
 
 vi.mock("next/link", () => ({
   default: ({ children, href, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
@@ -79,10 +78,11 @@ describe("legal document routes", () => {
 
     expect(introModule).toHaveClass("glass-surface", "glass-surface--strong");
     expect(introModule).toHaveTextContent("Conditions for contact requests, replies, communication costs, and responsible use.");
-    expect(effectiveDate?.querySelector("time")).toHaveAttribute("datetime", "2026-09-13");
-    expect(effectiveDate?.querySelector("time")).toHaveTextContent("September 13, 2026");
+    expect(effectiveDate?.querySelector("time")).toHaveAttribute("datetime", "2026-12-08");
+    expect(effectiveDate?.querySelector("time")).toHaveTextContent("December 8, 2026");
     expect(screen.getByRole("heading", { name: "What communication you request" })).toBeInTheDocument();
     expect(screen.getByText(/automated email confirmation and permits email replies and reasonable follow-up/)).toBeInTheDocument();
+    expect(screen.getByText(/Requesting an email verification code sends a message/)).toHaveTextContent("before the form is submitted");
     expect(screen.getByText(/manually placed call or a personally composed text/)).toBeInTheDocument();
     expect(screen.getByText(/does not authorize marketing campaigns/)).toBeInTheDocument();
     expect(screen.getByText(/best-effort intention, not a guaranteed response time/)).toBeInTheDocument();
@@ -108,14 +108,14 @@ describe("legal document routes", () => {
     );
     expect(introModule).not.toContainElement(effectiveDate);
     expect(effectiveDate).toHaveClass("legal-document__effective-date");
-    expect(effectiveDate?.querySelector("time")).toHaveAttribute("datetime", "2026-09-09");
-    expect(effectiveDate?.querySelector("time")).toHaveTextContent("September 9, 2026");
+    expect(effectiveDate?.querySelector("time")).toHaveAttribute("datetime", "2026-12-08");
+    expect(effectiveDate?.querySelector("time")).toHaveTextContent("December 8, 2026");
     expect(screen.getByText("portfolio-theme")).toBeInTheDocument();
     expect(screen.getByText(/reads your browser or device light-or-dark color preference locally/)).toBeInTheDocument();
     expect(screen.getByText(/system preference is not written to browser storage or retained as a site preference/)).toBeInTheDocument();
     expect(screen.getByText(/theme feature does not transmit it to the portfolio owner/)).toBeInTheDocument();
     expect(screen.getByText(/Choosing System or clearing the value removes the override/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Browser storage and essential verification cookie" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Browser storage and essential verification cookies" })).toBeInTheDocument();
     expect(screen.getByText(/sets a signed contact-verification cookie for up to 30 minutes/)).toBeInTheDocument();
     expect(screen.getByText(/not your name, email address, phone number, message/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Contact requests and email communications" })).toBeInTheDocument();
@@ -125,7 +125,11 @@ describe("legal document routes", () => {
     expect(screen.getByText(/message of up to 500 characters.*both required acknowledgments/)).toBeInTheDocument();
     expect(screen.getByText(/fresh, single-use token/)).toBeInTheDocument();
     expect(screen.getByText(/requires successful verification, the expected action and hostname, and matching custom data/)).toBeInTheDocument();
-    expect(screen.getByText(/contact-field values remain in your browser while you complete and review/)).toBeInTheDocument();
+    expect(screen.getByText(/your email address and submission identifier are sent over HTTPS/)).toHaveTextContent("before you select Send request");
+    expect(screen.getByText(/Resend and the receiving mail system receive/)).toHaveTextContent("your address and the code");
+    expect(screen.getByText(/Your name, optional phone number, message, and acknowledgments remain in your browser until you choose/)).toBeInTheDocument();
+    expect(screen.getByText(/second host-only, secure, script-inaccessible, same-site cookie/)).toHaveTextContent("up to two hours");
+    expect(screen.getByText(/keyed code and proof digests, attempt counter, and expiry times/)).toHaveTextContent("10 minutes and two hours");
     expect(screen.getByText(/does not send the Turnstile response through Cloudflare verification a second time/)).toBeInTheDocument();
     expect(screen.getByText(/uncertain delivery outcome, reviewed fields are locked/)).toBeInTheDocument();
     expect(screen.getByText(/still-valid signed ticket permits only that same locked delivery retry/)).toBeInTheDocument();
@@ -194,6 +198,8 @@ describe("legal document routes", () => {
     expect(screen.getByText(/custom data matching the submitted identifier/)).toBeInTheDocument();
     expect(screen.getByText(/operation UUID scopes one bounded retry/)).toBeInTheDocument();
     expect(screen.getByText(/signing key is derived with domain-separated HKDF/)).toBeInTheDocument();
+    expect(screen.getByText(/single-use code expires after 10 minutes/)).toHaveTextContent("up to two hours");
+    expect(screen.getByText(/D1 stores keyed code and proof digests/)).toHaveTextContent("attempt counter and expiry times");
     expect(screen.getByText(/without calling Siteverify a second time/)).toBeInTheDocument();
     expect(screen.getByText(/time spent at the gate does not satisfy the minimum completion check/)).toBeInTheDocument();
     expect(screen.getByText(/bounded mail-domain DNS validation/)).toBeInTheDocument();

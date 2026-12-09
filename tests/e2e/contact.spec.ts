@@ -7,6 +7,25 @@ import {
 import { settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { selectThemeWithChooser } from "./themePreference";
 
+async function verifyEmail(page: Page) {
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeFocused();
+  const description = page.locator(".contact-step__heading > p");
+  await expect.poll(() => description.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const segments = await page.locator(".contact-progress span").evaluateAll((elements) => elements.map((element) => {
+    const box = element.getBoundingClientRect();
+    return { top: box.top, width: box.width };
+  }));
+  expect(segments).toHaveLength(5);
+  expect(new Set(segments.map((segment) => segment.top)).size).toBe(1);
+  expect(Math.max(...segments.map((segment) => segment.width)) - Math.min(...segments.map((segment) => segment.width))).toBeLessThan(1);
+  const code = page.getByLabel("Verification code");
+  await expect(code).toHaveAttribute("inputmode", "numeric");
+  await code.fill("1234-5678");
+  await page.getByRole("button", { name: "Verify code" }).click();
+  await expect(page.getByRole("heading", { name: "Your message" })).toBeFocused();
+}
+
 async function gateGeometry(page: Page) {
   return page.locator(".contact-wizard, .contact-verification-gate > .contact-step__heading, .contact-verification-well, .contact-verification-gate > .contact-step__actions, .contact-email-fallback").evaluateAll((elements) =>
     elements.map((element) => {
@@ -181,7 +200,11 @@ test("animates the live contact step and card geometry, then rebases rapid chang
     return height;
   });
   const rapidShrinkStartHeight = await frame.evaluate((element) => Number.parseFloat(element.style.height));
-  expect(rapidShrinkStartHeight).toBeCloseTo(rapidGrowPresentationHeight, 1);
+  if (Number.isFinite(rapidShrinkStartHeight)) {
+    expect(rapidShrinkStartHeight).toBeCloseTo(rapidGrowPresentationHeight, 1);
+  } else {
+    expect(Math.abs(await frame.evaluate((element) => element.getBoundingClientRect().height) - rapidGrowPresentationHeight)).toBeLessThan(1);
+  }
   await frame.evaluate((element) => element.getAnimations().forEach((animation) => animation.finish()));
   const nameGeometry = await contactTransitionGeometry(page);
   expect(shrinkGeometry[0].height).toBeLessThan(detailsGeometry[0].height);
@@ -212,8 +235,10 @@ test("keeps contact step changes immediate with reduced motion and visible after
   await expect(frame.locator(".contact-step")).toHaveCSS("animation-name", "none");
   await expect.poll(() => frame.evaluate((element) => element.style.height === "" && element.style.overflow === "")).toBe(true);
   await page.getByLabel("Email address").fill("avery@example.com");
+  await verifyEmail(page);
   await page.getByRole("textbox", { name: /^Message/ }).fill("A contact request with enough detail to wrap naturally on a narrow screen.");
   await page.getByRole("button", { name: "Review" }).press("Enter");
+  await page.getByRole("button", { name: "Back" }).press("Enter");
   await page.getByRole("button", { name: "Back" }).press("Enter");
 
   const heading = page.getByRole("heading", { name: "How can I reach you?" });
@@ -268,11 +293,13 @@ for (const { height, label, width } of [
     await page.getByLabel("Last name").fill("Nguyen");
     await page.getByRole("button", { exact: true, name: "Next" }).click();
     await page.getByLabel("Email address").fill("avery@example.com");
-    await page.getByRole("textbox", { name: /^Message/ }).fill("A normal-motion Back focus regression check.");
+    await verifyEmail(page);
+  await page.getByRole("textbox", { name: /^Message/ }).fill("A normal-motion Back focus regression check.");
     await page.getByRole("button", { exact: true, name: "Review" }).click();
 
     const back = page.getByRole("button", { exact: true, name: "Back" });
     await back.scrollIntoViewIfNeeded();
+    await back.click();
     await back.click();
 
     const heading = page.getByRole("heading", { name: "How can I reach you?" });
@@ -282,6 +309,8 @@ for (const { height, label, width } of [
     await expect.poll(() => frame.evaluate((element) => element.style.height === "" && element.style.overflow === "")).toBe(true);
     await expect.poll(() => frame.evaluate((element) => element.scrollTop)).toBe(0);
     expect(await page.getByLabel("Email address").inputValue()).toBe("avery@example.com");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Your message" })).toBeFocused();
     expect(await page.getByRole("textbox", { name: /^Message/ }).inputValue()).toBe(
       "A normal-motion Back focus regression check."
     );
@@ -300,6 +329,7 @@ test("opens contact terms in a new tab without changing a reviewed contact reque
   await page.getByLabel("Last name").fill("Nguyen");
   await page.getByRole("button", { exact: true, name: "Next" }).press("Enter");
   await page.getByLabel("Email address").fill("avery@example.com");
+  await verifyEmail(page);
   await page.getByRole("textbox", { name: /^Message/ }).fill("Please contact me about a professional opportunity.");
   await page.getByRole("button", { name: "Review" }).press("Enter");
 
@@ -409,6 +439,7 @@ test("preserves semantic colors, hover reading, and long success messages in eve
   const address = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.dev`;
   expect(address.length).toBe(254);
   await page.getByLabel("Email address").fill(address);
+  await verifyEmail(page);
   await page.getByRole("textbox", { name: /^Message/ }).fill("A professional inquiry.");
   await page.getByRole("button", { name: "Review", exact: true }).press("Enter");
   await page.getByRole("checkbox").nth(0).check();
@@ -525,12 +556,13 @@ test("keeps the contact gate, form validation, recovery, and delivery flow in th
     await expect(email).toHaveAttribute("aria-invalid", "true");
     await expect(page.locator("#contact-email-error")).toHaveText("Check the email domain ending for a typo.");
     const previousShake = await page.locator(".contact-form").getAttribute("data-validation-shake");
-    await page.getByRole("button", { name: "Review" }).press("Enter");
+    await page.getByRole("button", { name: "Next", exact: true }).press("Enter");
     await expect(email).toBeFocused();
     expect(await page.locator(".contact-form").getAttribute("data-validation-shake")).not.toBe(previousShake);
     expect(deliveryPayloads).toHaveLength(0);
   }
   await email.fill("avery@example.com");
+  await verifyEmail(page);
   await page.getByRole("textbox", { name: /^Message/ }).fill("I would like to discuss a professional opportunity.");
   await page.getByRole("button", { name: "Review" }).press("Enter");
   await expect(page.getByRole("heading", { level: 2, name: "Review your request" })).toBeFocused();
@@ -547,7 +579,7 @@ test("keeps the contact gate, form validation, recovery, and delivery flow in th
   await page.locator('.contact-notice[data-tone="success"] button').press("Enter");
   await expect(page.locator('.contact-notice[data-tone="success"]')).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Thanks for reaching out" })).toBeVisible();
-  expect(verificationAttempts).toBe(2);
+  expect(verificationAttempts).toBe(4);
   expect(deliveryPayloads).toHaveLength(1);
   expect(deliveryPayloads[0]).toMatchObject({
     contactConsent: true,

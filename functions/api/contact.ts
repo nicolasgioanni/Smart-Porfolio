@@ -1,15 +1,16 @@
+import { hasValidEmailProof, serializeClearedEmailProofCookie } from "../_shared/contact/emailVerification";
 import {
   hasRequiredDeliveryConfiguration,
   hasValidContactTicket,
   jsonResponse,
   parseContactPayload,
+  readContactApiRequest,
   reserveContactSubmission,
   sendContactEmails,
   serializeClearedContactTicketCookie,
   validateEmailDomain,
   type ContactEnv
 } from "../_shared/contact";
-import { readContactApiRequest } from "../_shared/contact";
 import { createDeadline } from "../_shared/contact/transport";
 
 const CONTACT_OPERATION_TIMEOUT_MS = 40_000;
@@ -40,6 +41,10 @@ export async function onRequest(context: PagesContext<ContactEnv>): Promise<Resp
     if (operationDeadline.isExpired()) return jsonResponse(503, { ok: false, error: "service_unavailable" });
     if (!ticketIsValid) return jsonResponse(401, { ok: false, error: "verification_required" });
 
+    const emailProofIsValid = await hasValidEmailProof(request, parsed.payload.submissionId, parsed.payload.email, env, operationDeadline);
+    if (operationDeadline.isExpired() || emailProofIsValid === "unavailable") return jsonResponse(503, { ok: false, error: "service_unavailable" });
+    if (emailProofIsValid === "invalid") return jsonResponse(401, { ok: false, error: "email_verification_required" });
+
     const domainValidation = await validateEmailDomain(parsed.payload.email, operationDeadline);
     if (domainValidation.kind === "invalid") return jsonResponse(422, { ok: false, error: "invalid_email" });
     if (domainValidation.kind === "unavailable") return jsonResponse(503, { ok: false, error: "email_validation_unavailable" });
@@ -60,7 +65,10 @@ export async function onRequest(context: PagesContext<ContactEnv>): Promise<Resp
       operationDeadline
     );
     if (delivery.kind !== "accepted") return jsonResponse(502, { ok: false, error: "delivery_failed" });
-    return jsonResponse(200, { ok: true }, { "Set-Cookie": serializeClearedContactTicketCookie() });
+    const headers = new Headers();
+    headers.append("Set-Cookie", serializeClearedContactTicketCookie());
+    headers.append("Set-Cookie", serializeClearedEmailProofCookie());
+    return jsonResponse(200, { ok: true }, headers);
   } finally {
     operationDeadline.clear();
   }

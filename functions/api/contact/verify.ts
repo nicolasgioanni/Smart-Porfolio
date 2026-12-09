@@ -1,13 +1,15 @@
+import { handleEmailVerificationOperation } from "../../_shared/contact/emailVerificationHandler";
+import { isPlainObject } from "../../_shared/contact/values";
 import {
   createContactTicket,
   hasRequiredTurnstileConfiguration,
   jsonResponse,
   parseTurnstileVerificationPayload,
+  readContactApiRequest,
   serializeContactTicketCookie,
   type ContactEnv,
   verifyTurnstile
 } from "../../_shared/contact";
-import { readContactApiRequest } from "../../_shared/contact";
 import { createDeadline } from "../../_shared/contact/transport";
 
 const CONTACT_VERIFICATION_TIMEOUT_MS = 25_000;
@@ -28,6 +30,10 @@ export async function onRequest(context: PagesContext<ContactEnv>): Promise<Resp
       operationDeadline
     );
     if (parsedRequest.kind === "rejected") return parsedRequest.response;
+
+    if (isPlainObject(parsedRequest.body) && "operation" in parsedRequest.body) {
+      return await handleEmailVerificationOperation(parsedRequest.body, request, env, operationDeadline);
+    }
 
     const parsed = parseTurnstileVerificationPayload(parsedRequest.body);
     if (parsed.kind === "invalid") return jsonResponse(400, { ok: false, error: "invalid_request" });

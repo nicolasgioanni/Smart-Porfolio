@@ -434,7 +434,9 @@
         "scripts/updateContactTlds.test.mjs",
         "src/lib/contact/**",
         "scripts/contactQuota.workers.integration.test.ts",
-        "scripts/testSupport/contactQuotaWorker.ts"
+        "scripts/testSupport/contactQuotaWorker.ts",
+        "scripts/contactEmailVerification.workers.integration.test.ts",
+        "scripts/testSupport/contactEmailWorker.ts"
       ],
       "ownerExclusions": [],
       "consumers": [
@@ -446,6 +448,7 @@
       ],
       "tests": [
         "functions/api/contact.test.ts",
+        "scripts/contactEmailVerification.workers.integration.test.ts",
         "scripts/contactTransport.integration.test.ts"
       ],
       "specialists": [
@@ -1483,7 +1486,7 @@
       ],
       "documentation": [
         "docs/security/CONTACT_SYSTEM.md#route-and-upfront-verification",
-        "docs/security/CONTACT_SYSTEM.md#three-wizard-steps"
+        "docs/security/CONTACT_SYSTEM.md#five-wizard-steps"
       ],
       "commands": [
         "npm run test -- src/app/contact/contact.test.tsx src/features/contact/components/contactFormValidation.test.ts",
