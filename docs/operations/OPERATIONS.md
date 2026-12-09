@@ -47,7 +47,7 @@ Do not infer a successful source deployment from the content hash alone. Code-on
 2. Confirm the required `verify` job accepted the template snapshot, selected test provider’s evidence, native sealed candidate, export/runtime checks and applicable source-security receipts. Check the [PR selection rules](../quality/CIRCLECI.md) when a native test job is skipped.
 3. Merge or push the reviewed change to `develop`.
 4. Confirm the workflow selected `deploy_target=preview`, validated the preview D1 binding, applied pending preview migrations, and deployed the current `develop` SHA.
-5. Review `https://develop.smart-portfolio-bds.pages.dev` manually. Complete the visible gate, observe its automatic transition or use Continue, and confirm the three data-entry steps, two acknowledgments, 500-character limit, responsive behavior, focus, and error states without selecting Send request. The gate may consume a Turnstile token, but this no-delivery inspection must not call `/api/contact`, reserve D1 quota, or send email. Confirm the standalone completion layout through verified component coverage.
+5. Review `https://develop.smart-portfolio-bds.pages.dev` manually. Complete the visible gate, observe its automatic transition or use Continue, and inspect the name and contact-details steps. During a no-mail inspection, stop before selecting Next on the email step. The browser fixture suite covers the code, message, and review steps. Confirm the standalone completion layout through verified component coverage.
 6. Confirm the preview workflow and the pull-request verification workflow both pass for the exact candidate before merge. The automated smoke check covers only the scope listed in [Deployment](DEPLOYMENT.md#exact-automated-smoke-scope).
 
 A preview build maps `NEXT_PUBLIC_TURNSTILE_PREVIEW_SITE_KEY` into the only browser-visible input, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. If the preview variable is blank, the contact form remains unavailable and never falls back to the production key. The key should identify a Managed Turnstile widget restricted to the preview hostname; visible upfront rendering is controlled by the client.
@@ -61,7 +61,7 @@ A preview build maps `NEXT_PUBLIC_TURNSTILE_PREVIEW_SITE_KEY` into the only brow
 5. Confirm the deploy job restores the sealed candidate and verifies its archive digest; the trusted workflow creates provenance/SBOM attestations, then the deployment command performs its bounded read-only Direct Upload Pages-project preflight and cryptographically verifies those attestations before branch freshness, D1 migration, or upload.
 6. Confirm the production D1 target check and pending migrations succeed before Pages upload.
 7. Confirm the unique deployment-host smoke, exact identity check, and stable assigned-domain smoke pass.
-8. Verify the public custom domain, key static routes, security headers, and the contact page manually. Completing the gate is permitted, but do not select Send request.
+8. Verify the public custom domain, key static routes, security headers, and the contact page manually. For a no-mail check, stop on the contact-details step before requesting a code.
 9. Record the active `contentHash`, `commitSha`, workflow run, D1 migration result, and any manual checks in the release record.
 
 ### Publish workbook content
@@ -168,12 +168,12 @@ Each isolated environment shares a 100-reservation rolling 24-hour budget alongs
 Use only an owned test mailbox and non-sensitive fixture text. In preview first, then production:
 
 1. Inspect Resend logs and the suppression list for earlier visitor-confirmation attempts before assuming the old template failed to generate a second message.
-2. Complete the visible gate, allow its automatic transition or use Continue, complete all three data-entry steps and both acknowledgments, then select Send request once.
+2. Complete the visible gate, allow its automatic transition or use Continue, request a code at the controlled mailbox, enter it, write a message, and check both acknowledgments, then select Send request once.
 3. Confirm the standalone green completion view includes the entered address and offers <em>Send another message</em>.
 4. Confirm Resend accepted the visitor confirmation before the owner notification and recorded the expected separate idempotency keys.
-5. Inspect both HTML and plain-text messages. Confirm the visitor copy contains no submitted fields, includes correction instructions and absolute Privacy and Terms links, and that the owner notification has the expected reply-to and compact summary.
+5. Inspect the verification email and both final messages in HTML and plain text. Confirm the visitor copy contains no submitted fields, includes correction instructions and absolute Privacy and Terms links, and that the owner notification has the expected reply-to and compact summary.
 6. Select <em>Send another message</em>, complete the new gate, then submit a second fresh request with the same normalized address. Confirm it receives a new submission UUID and Turnstile token and succeeds.
-7. Submit a third new message and confirm HTTP `429`, JSON error `rate_limited`, a valid `Retry-After` header, a red in-page limit notice, and no Resend request.
+7. Submit a third new message and confirm HTTP `429`, JSON error `rate_limited`, a valid `Retry-After` header, a red in-page limit notice, and no additional visitor receipt or owner notification.
 8. Check D1 only through bounded aggregate or redacted queries. Confirm no raw IP, email, name, phone, or message columns exist; do not copy hashes or UUIDs into tickets or logs.
 
 Resend API acceptance is not proof of mailbox delivery. Confirm receipt or provider delivery status, then check bounce and suppression state. Do not use an address belonging to another person to exercise the quota.
@@ -236,7 +236,7 @@ A Pages rollback does not revert D1 migrations. Before rolling back to older Fun
 
 ### Local recovery-drill evidence
 
-`scripts/quality/recoveryDrill.test.mjs` uses only temporary directories, a credential-free child environment, and `wrangler d1 --local`. It applies the checked-in migrations through `0004_contact_ip_quota.sql`, exports a fixture reservation, rebuilds a fresh local database, and verifies that the pseudonymous reservation fields restore unchanged. It also verifies that a tampered v2 sealed envelope is rejected and can be replaced only by its previously verified local fixture; the sealed fixture contains no audit collector input.
+`scripts/quality/recoveryDrill.test.mjs` uses only temporary directories, a credential-free child environment, and `wrangler d1 --local`. It applies the checked-in migrations to the local D1 database, exports a fixture reservation, rebuilds a fresh local database, and verifies that the pseudonymous reservation fields restore unchanged. It also verifies that a tampered v2 sealed envelope is rejected and can be replaced only by its previously verified local fixture; the sealed fixture contains no audit collector input.
 
 This is a repository-level drill, not a Cloudflare D1 backup, retention, export, import, or restore procedure. It does not establish a durable release archive or authorize production database recovery. Any provider recovery remains a separately reviewed operation against verified provider state.
 

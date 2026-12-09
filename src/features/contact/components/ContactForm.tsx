@@ -5,6 +5,8 @@ import { GlassSurface } from "@/components/glass/GlassSurface";
 import { SmartLink } from "@/components/navigation/SmartLink";
 import { contactFieldLimits, hasFieldErrors, initialContactDraft, validateDetailsStep, validateEmailField, validateNameStep, type ContactDraft, type ContactField, type ContactFieldErrors } from "@/features/contact/components/contactFormValidation";
 import { ContactNotifications } from "./ContactNotifications";
+import { EmailCodeStep } from "./EmailCodeStep";
+import { useEmailCodeCooldown } from "./useEmailCodeCooldown";
 import { useContactNotifications } from "./useContactNotifications";
 import { TurnstileWidget, type TurnstileStatus } from "@/features/contact/components/TurnstileWidget";
 import { useContactStepTransition } from "./useContactStepTransition";
@@ -12,7 +14,7 @@ import { requestContactApi } from "./contactRequest";
 import { normalizeContactMultilineText } from "@/lib/contact/validation";
 import { siteRoutes } from "@/lib/routing/siteRoutes";
 
-type ContactStep = 1 | 2 | 3;
+type ContactStep = 1 | 2 | 3 | 4 | 5;
 type ContactView = "verification" | "form";
 type ConsentField = "contact" | "legal";
 type SubmissionStatus = "idle" | "submitting";
@@ -123,7 +125,7 @@ function StepHeading({
   return (
     <header className="contact-step__heading">
       <div className="contact-step__counter-row">
-        <p className="contact-step__counter">Step {step} of 3</p>
+        <p className="contact-step__counter">Step {step} of 5</p>
         {status ? (
           <p
             aria-atomic="true"
@@ -138,14 +140,14 @@ function StepHeading({
       <h2 tabIndex={-1}>{title}</h2>
       <p>{description}</p>
       <div
-        aria-label={`Step ${step} of 3`}
-        aria-valuemax={3}
+        aria-label={`Step ${step} of 5`}
+        aria-valuemax={5}
         aria-valuemin={1}
         aria-valuenow={step}
         className="contact-progress"
         role="progressbar"
       >
-        {[1, 2, 3].map((segment) => (
+        {[1, 2, 3, 4, 5].map((segment) => (
           <span aria-hidden="true" data-active={segment <= step ? "true" : "false"} key={segment} />
         ))}
       </div>
@@ -215,6 +217,15 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
   const [reviewLocked, setReviewLocked] = useState(false);
   const [restartRequired, setRestartRequired] = useState(false);
   const { notifications, announcement, notify, dismiss } = useContactNotifications();
+  const [emailCode, setEmailCode] = useState("");
+  const [emailCodeError, setEmailCodeError] = useState("");
+  const [emailCodeNotice, setEmailCodeNotice] = useState("");
+  const [emailCodeStatus, setEmailCodeStatus] = useState<"idle" | "sending" | "verifying">("idle");
+  const [verifiedEmail, setVerifiedEmail] = useState("");
+  const resendCooldown = useEmailCodeCooldown(view === "form" && step === 3);
+  const emailRequestRef = useRef(0);
+  const emailAbortControllerRef = useRef<AbortController | undefined>(undefined);
+  const emailCodeStatusRef = useRef<"idle" | "sending" | "verifying">("idle");
   const [submittedEmail, setSubmittedEmail] = useState("");
   const [submissionId, setSubmissionId] = useState("");
   const formStartedAtRef = useRef(0);
@@ -250,6 +261,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
   function abortInFlightRequests() {
     verificationAbortControllerRef.current?.abort();
     deliveryAbortControllerRef.current?.abort();
+    emailAbortControllerRef.current?.abort();
   }
 
   useEffect(() => {
@@ -266,6 +278,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       mountedRef.current = false;
       verificationRequestRef.current += 1;
       deliveryRequestRef.current += 1;
+      emailRequestRef.current += 1;
       abortInFlightRequests();
       if (autoAdvanceTimeoutRef.current !== undefined) {
         window.clearTimeout(autoAdvanceTimeoutRef.current);
@@ -386,6 +399,17 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
 
   function updateDraft(field: ContactField | "website", value: string) {
     if (reviewLockedRef.current) return;
+    if (field === "email" && value !== draft.email) {
+      emailRequestRef.current += 1;
+      emailAbortControllerRef.current?.abort();
+      emailCodeStatusRef.current = "idle";
+      setEmailCodeStatus("idle");
+      setVerifiedEmail("");
+      setEmailCode("");
+      setEmailCodeError("");
+      setEmailCodeNotice("");
+      resendCooldown.reset();
+    }
     const nextDraft = { ...draft, [field]: value };
     setDraft(nextDraft);
 
@@ -412,7 +436,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     if (formStartedAtRef.current === 0) {
       formStartedAtRef.current = Date.now();
     }
-    setStep(reviewLockedRef.current ? 3 : verifiedDestinationStepRef.current);
+    setStep(verifiedDestinationStepRef.current);
     setView("form");
   }
 
@@ -428,16 +452,97 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     transitionToStep(2);
   }
 
-  function goToReviewStep() {
-    const nextErrors = validateDetailsStep(draft);
+  function setEmailPhase(status: "idle" | "sending" | "verifying") {
+    emailCodeStatusRef.current = status;
+    setEmailCodeStatus(status);
+  }
+
+  async function requestEmailCode(operation: "send_email_code" | "verify_email_code") {
+    if (emailCodeStatusRef.current !== "idle" || !submissionIdRef.current) return;
+    if (operation === "send_email_code" && resendCooldown.isActive()) return;
+    const email = reviewLockedRef.current ? frozenEmailRef.current : draft.email.trim();
+    if (operation === "verify_email_code" && !/^[0-9]{8}$/.test(emailCode)) {
+      setEmailCodeError("Enter the 8-digit code from your email.");
+      document.getElementById("contact-email-code")?.focus();
+      return;
+    }
+    const requestId = ++emailRequestRef.current;
+    setEmailCodeError("");
+    setEmailPhase(operation === "send_email_code" ? "sending" : "verifying");
+    const body = operation === "send_email_code"
+      ? { operation, submissionId: submissionIdRef.current, email }
+      : { operation, submissionId: submissionIdRef.current, email, code: emailCode };
+    const { response, result } = await requestContactApi(
+      "/api/contact/verify", JSON.stringify(body), emailAbortControllerRef, VERIFY_API_TIMEOUT_MS
+    );
+    if (!mountedRef.current || emailRequestRef.current !== requestId) return;
+    setEmailPhase("idle");
+    if (operation === "send_email_code" && (response?.ok || result?.error === "rate_limited")) {
+      resendCooldown.start(response?.headers.get("Retry-After") ?? null);
+    }
+    if (!response?.ok || result?.ok !== true) {
+      if (result?.error === "verification_required") {
+        returnToVerification("Your security check expired. Complete a fresh check to continue.", reviewLockedRef.current ? 3 : 2, reviewLockedRef.current);
+      } else if (result?.error === "invalid_email_code") {
+        setEmailCodeError("That code is invalid or expired. Check it or request a new code.");
+        document.getElementById("contact-email-code")?.focus();
+      } else if (result?.error === "rate_limited") {
+        if (operation === "send_email_code") transitionToStep(3);
+        notify(`Too many verification requests. ${retryAfterCopy(response?.headers.get("Retry-After") ?? null)}`);
+      } else if (result?.error === "invalid_email") {
+        notify("We couldn’t confirm that this email address can receive messages. Check the address or email me directly.");
+      } else if (operation === "send_email_code" && response?.status === 503 && result?.error === "email_validation_unavailable") {
+        notify("Email validation is temporarily unavailable. No code was sent. Please try again shortly or email me directly.");
+      } else if (operation === "send_email_code" && response?.status === 503 && result?.error === "service_unavailable") {
+        notify("Email verification is temporarily unavailable. No code was sent. Please try again shortly or email me directly.");
+      } else if (operation === "send_email_code" && response?.status === 400 && result?.error === "invalid_request") {
+        notify("We couldn’t accept these details. Check your email address and try again, or email me directly.");
+      } else {
+        if (operation === "send_email_code") {
+          transitionToStep(3);
+          setEmailCodeNotice("We could not confirm whether the code was sent. If it arrives, enter it below, or request another code.");
+        }
+        notify("Email verification is temporarily unavailable. Please try again or email me directly.");
+      }
+      return;
+    }
+    if (operation === "send_email_code") {
+      setVerifiedEmail("");
+      setEmailCode("");
+      transitionToStep(3);
+      setEmailCodeNotice("A verification code was sent.");
+    } else {
+      setVerifiedEmail(email);
+      setEmailCode("");
+      transitionToStep(reviewLockedRef.current ? 5 : 4);
+    }
+  }
+
+  function goToEmailCodeStep() {
+    const { email, phone } = validateDetailsStep(draft);
+    const nextErrors = { email, phone };
     setErrors(nextErrors);
     if (hasFieldErrors(nextErrors)) {
       replayValidationShake();
-      focusField(firstInvalidField(nextErrors, ["email", "phone", "message"]));
+      focusField(firstInvalidField(nextErrors, ["email", "phone"]));
       return;
     }
+    if (verifiedEmail === draft.email.trim()) {
+      transitionToStep(4);
+      return;
+    }
+    void requestEmailCode("send_email_code");
+  }
 
-    transitionToStep(3);
+  function goToReviewStep() {
+    const { message } = validateDetailsStep(draft);
+    setErrors({ message });
+    if (message) {
+      replayValidationShake();
+      focusField("message");
+      return;
+    }
+    transitionToStep(5);
   }
 
   function updateConsent(field: ConsentField, checked: boolean) {
@@ -451,15 +556,15 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     updateConsent(field, !consents[field]);
   }
 
-  function returnToVerification(message: string) {
+  function returnToVerification(message: string, destination: ContactStep = 5, lock = true) {
     verificationRequestRef.current += 1;
     clearAutoAdvance();
     setVerificationPhase("waiting");
     setTurnstileWidgetAttempt((current) => current + 1);
     setSubmissionPhase("idle");
-    setReviewLock(true);
+    setReviewLock(lock);
     setRestartRequired(false);
-    verifiedDestinationStepRef.current = 3;
+    verifiedDestinationStepRef.current = destination;
     notify(message);
     setView("verification");
   }
@@ -481,7 +586,12 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     frozenRequestBodyRef.current = undefined;
     frozenEmailRef.current = "";
     hasDeliveryAttemptRef.current = false;
-    verifiedDestinationStepRef.current = 3;
+    verifiedDestinationStepRef.current = 2;
+    setVerifiedEmail("");
+    setEmailCode("");
+    setEmailCodeError("");
+    setEmailCodeNotice("");
+    resendCooldown.reset();
     setSubmissionPhase("idle");
     setReviewLock(false);
     setRestartRequired(false);
@@ -522,6 +632,9 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     setSubmissionId(nextSubmissionId);
     formStartedAtRef.current = 0;
     setSubmittedEmail("");
+    resendCooldown.reset();
+    setVerifiedEmail("");
+    setEmailCode("");
     setVerificationPhase("waiting");
     setTurnstileWidgetAttempt((current) => current + 1);
     setRestartRequired(false);
@@ -540,6 +653,9 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       "success"
     );
     setDraft(initialContactDraft);
+    resendCooldown.reset();
+    setVerifiedEmail("");
+    setEmailCode("");
     setConsents(initialConsents);
     setErrors({});
     submissionIdRef.current = undefined;
@@ -612,6 +728,17 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
           returnToVerification(
             "Your secure verification session expired. Complete a fresh check to continue. Your reviewed details remain locked for a safe retry."
           );
+          return;
+        }
+
+        if (result?.error === "email_verification_required") {
+          setSubmissionPhase("idle");
+          setVerifiedEmail("");
+          setEmailCode("");
+          setEmailCodeNotice("");
+          setReviewLock(true);
+          transitionToStep(3);
+          notify("Your email verification expired. Request a new code to continue your locked request.");
           return;
         }
 
@@ -690,7 +817,12 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     const nextErrors = { ...nameErrors, ...detailErrors };
     if (hasFieldErrors(nextErrors)) {
       setErrors(nextErrors);
-      transitionToStep(hasFieldErrors(nameErrors) ? 1 : 2);
+      transitionToStep(hasFieldErrors(nameErrors) ? 1 : (detailErrors.email || detailErrors.phone ? 2 : 4));
+      return;
+    }
+
+    if (verifiedEmail !== draft.email.trim()) {
+      transitionToStep(2);
       return;
     }
 
@@ -736,7 +868,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
         </div>
       ) : (
         <form
-          aria-busy={isSubmissionBusy || verificationGateStatus === "verifying"}
+          aria-busy={isSubmissionBusy || verificationGateStatus === "verifying" || emailCodeStatus !== "idle"}
           className="contact-form"
           data-validation-shake={validationShake}
           noValidate
@@ -747,8 +879,10 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
               return;
             }
             if (step === 1) goToDetailsStep();
-            if (step === 2) goToReviewStep();
-            if (step === 3) void submitRequest();
+            if (step === 2) goToEmailCodeStep();
+            if (step === 3) void requestEmailCode("verify_email_code");
+            if (step === 4) goToReviewStep();
+            if (step === 5) void submitRequest();
           }}
         >
         <div ref={stepHeadingRef}>
@@ -872,7 +1006,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
           {step === 2 ? (
             <div className="contact-step" data-step="2" key="contact-step-2">
               <StepHeading
-                description="Email is required for your confirmation. A phone number can help me respond more quickly."
+                description="Email is required for your confirmation. We’ll send an 8-digit code to verify it before you continue. A phone number can help me respond more quickly."
                 step={2}
                 title="How can I reach you?"
               />
@@ -901,6 +1035,51 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
                   optional
                   type="tel"
                 />
+              </div>
+              <p className="contact-required-note">
+                <span aria-hidden="true">*</span> Required
+              </p>
+              <div className="contact-step__actions">
+                <button
+                  className="contact-action contact-action--secondary glass-button glass-button--secondary hover-base-1"
+                  disabled={emailCodeStatus !== "idle"}
+                  onClick={() => transitionToStep(1)}
+                  type="button"
+                >
+                  Back
+                </button>
+                <button
+                  className="contact-action contact-action--primary glass-button glass-button--primary hover-base-1 hover-base-1--solid"
+                  disabled={emailCodeStatus !== "idle"}
+                  onClick={goToEmailCodeStep}
+                  type="button"
+                >
+                  {emailCodeStatus === "sending" ? "Sending code..." : "Next"}
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 3 ? (
+            <EmailCodeStep
+              code={emailCode}
+              error={emailCodeError}
+              heading={<StepHeading description={`Enter the 8-digit code for ${reviewLocked ? frozenEmailRef.current : draft.email.trim()}.`} step={3} title="Verify your email" />}
+              locked={reviewLocked}
+              notice={emailCodeNotice}
+              onBack={() => transitionToStep(2)}
+              onCodeChange={(value) => { setEmailCode(value.replace(/[^0-9]/g, "").slice(0, 8)); setEmailCodeError(""); }}
+              onResend={() => void requestEmailCode("send_email_code")}
+              onVerify={() => void requestEmailCode("verify_email_code")}
+              resendSeconds={resendCooldown.secondsRemaining}
+              status={emailCodeStatus}
+            />
+          ) : null}
+
+          {step === 4 ? (
+            <div className="contact-step" data-step="4" key="contact-step-4">
+              <StepHeading description="Tell me how I can help." step={4} title="Your message" />
+              <div className="contact-fields">
                 <div className="contact-field">
                   <FieldLabel error={errors.message} errorId="contact-message-error" htmlFor="contact-message" label="Message" />
                   <textarea
@@ -922,9 +1101,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
                   </div>
                 </div>
               </div>
-              <p className="contact-required-note">
-                <span aria-hidden="true">*</span> Required
-              </p>
+              <p className="contact-required-note"><span aria-hidden="true">*</span> Required</p>
               <div aria-hidden="true" className="contact-honeypot">
                 <label htmlFor="contact-website">Website</label>
                 <input
@@ -938,31 +1115,19 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
                 />
               </div>
               <div className="contact-step__actions">
-                <button
-                  className="contact-action contact-action--secondary glass-button glass-button--secondary hover-base-1"
-                  onClick={() => transitionToStep(1)}
-                  type="button"
-                >
-                  Back
-                </button>
-                <button
-                  className="contact-action contact-action--primary glass-button glass-button--primary hover-base-1 hover-base-1--solid"
-                  onClick={goToReviewStep}
-                  type="button"
-                >
-                  Review
-                </button>
+                <button className="contact-action contact-action--secondary glass-button glass-button--secondary hover-base-1" onClick={() => transitionToStep(2)} type="button">Back</button>
+                <button className="contact-action contact-action--primary glass-button glass-button--primary hover-base-1 hover-base-1--solid" onClick={goToReviewStep} type="button">Review</button>
               </div>
             </div>
           ) : null}
 
-          {step === 3 ? (
-            <div className="contact-step" data-step="3" key="contact-step-3">
+          {step === 5 ? (
+            <div className="contact-step" data-step="5" key="contact-step-5">
               <StepHeading
                 description="Review your details and confirm both acknowledgments before sending."
                 status={`${acceptedConsentCount} of 2 acknowledgments checked`}
                 statusTone={acceptedConsentCount === 2 ? "success" : "error"}
-                step={3}
+                step={5}
                 title="Review your request"
               />
               <dl className="contact-review">
@@ -1048,7 +1213,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
                 <button
                   className="contact-action contact-action--secondary glass-button glass-button--secondary hover-base-1"
                   disabled={isSubmissionBusy || reviewLocked}
-                  onClick={() => transitionToStep(2)}
+                  onClick={() => transitionToStep(4)}
                   type="button"
                 >
                   Back

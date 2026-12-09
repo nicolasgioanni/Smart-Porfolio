@@ -22,6 +22,18 @@ export function hasRequiredDeliveryConfiguration(env: ContactEnv): boolean {
   );
 }
 
+export function hasRequiredEmailVerificationConfiguration(env: ContactEnv): boolean {
+  return Boolean(env.TURNSTILE_SECRET_KEY?.trim() && isContactRateLimitDatabase(env.CONTACT_RATE_LIMIT_DB));
+}
+
+export function hasRequiredEmailCodeDeliveryConfiguration(env: ContactEnv): boolean {
+  return Boolean(
+    hasRequiredEmailVerificationConfiguration(env) && env.RESEND_API_KEY?.trim() &&
+    isValidFromMailbox(env.CONTACT_FROM_EMAIL?.trim() ?? "") &&
+    isValidEmail(env.CONTACT_REPLY_TO_EMAIL?.trim() ?? "")
+  );
+}
+
 export function hasValidContactOrigins(configuredOrigins?: string): boolean {
   return parseOrigins(configuredOrigins).length > 0;
 }

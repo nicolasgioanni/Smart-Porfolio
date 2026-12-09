@@ -53,6 +53,7 @@
 
 .contact-step__heading h2,
 .contact-step__heading p,
+.contact-code-notice,
 .contact-step__counter,
 .contact-field__error,
 .contact-field__meta,
@@ -102,11 +103,12 @@
   color: var(--color-muted);
   font-size: var(--font-size-body);
   line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
 }
 
 .contact-progress {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
@@ -120,6 +122,10 @@
 
 .contact-progress span[data-active="true"] {
   background: var(--color-accent-strong);
+}
+
+.contact-code-notice:empty {
+  display: none;
 }
 
 .contact-fields {

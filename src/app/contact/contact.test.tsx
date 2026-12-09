@@ -148,7 +148,8 @@ function installFetchMock(options: FetchMockOptions = {}) {
 }
 
 function callsFor(fetchMock: ReturnType<typeof vi.fn>, url: string) {
-  return fetchMock.mock.calls.filter(([input]) => requestUrl(input as RequestInfo | URL) === url);
+  return fetchMock.mock.calls.filter(([input, init]) => requestUrl(input as RequestInfo | URL) === url &&
+    (url !== "/api/contact/verify" || !JSON.parse(String((init as RequestInit).body)).operation));
 }
 
 function deferred<T>() {
@@ -168,7 +169,7 @@ async function currentGateWidget(): Promise<HTMLElement> {
   return widget;
 }
 
-async function completeVerification(destination: "name" | "review" = "name"): Promise<string> {
+async function completeVerification(destination: "name" | "review" | "details" = "name"): Promise<string> {
   const widget = await currentGateWidget();
   const submissionId = widget.getAttribute("data-cdata");
   expect(submissionId).toMatch(/^[0-9a-f-]{36}$/i);
@@ -178,7 +179,7 @@ async function completeVerification(destination: "name" | "review" = "name"): Pr
   await waitFor(() => expect(continueButton).toBeEnabled());
   fireEvent.click(continueButton);
 
-  const destinationHeading = destination === "review" ? "Review your request" : "Tell me your name";
+  const destinationHeading = destination === "review" ? "Review your request" : destination === "details" ? "How can I reach you?" : "Tell me your name";
   expect(await screen.findByRole("heading", { level: 2, name: destinationHeading })).toBeInTheDocument();
   return submissionId ?? "";
 }
@@ -190,7 +191,7 @@ function completeName(firstName = "Avery", lastName = "Nguyen") {
   expect(screen.getByRole("heading", { level: 2, name: "How can I reach you?" })).toBeInTheDocument();
 }
 
-function completeDetails({
+async function completeDetails({
   email = "avery@example.com",
   phone = "",
   message = "I would like to discuss a professional opportunity."
@@ -201,6 +202,11 @@ function completeDetails({
 } = {}) {
   fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: email } });
   if (phone) fireEvent.change(screen.getByLabelText(/Phone number/i), { target: { value: phone } });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(await screen.findByRole("heading", { name: "Verify your email" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "1234-5678" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  expect(await screen.findByRole("heading", { name: "Your message" })).toBeInTheDocument();
   fireEvent.change(screen.getByRole("textbox", { name: /Message/i }), { target: { value: message } });
   fireEvent.click(screen.getByRole("button", { name: "Review" }));
   expect(screen.getByRole("heading", { level: 2, name: "Review your request" })).toBeInTheDocument();
@@ -209,8 +215,17 @@ function completeDetails({
 async function reachReview(details?: Parameters<typeof completeDetails>[0]) {
   const submissionId = await completeVerification();
   completeName();
-  completeDetails(details);
+  await completeDetails(details);
   return submissionId;
+}
+
+async function completeExistingEmailProof() {
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByRole("heading", { name: "Verify your email" });
+  fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  await screen.findByRole("heading", { name: "Your message" });
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
 }
 
 function acceptAcknowledgments() {
@@ -288,7 +303,7 @@ describe("contact route", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const heading = await screen.findByRole("heading", { level: 2, name: "Tell me your name" });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByRole("progressbar", { name: "Step 1 of 3" })).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByRole("progressbar", { name: "Step 1 of 5" })).toHaveAttribute("aria-valuenow", "1");
   });
 
   it("automatically advances 500 ms after successful server verification", async () => {
@@ -386,15 +401,12 @@ describe("contact route", () => {
     fireEvent.change(firstName, { target: { value: "Avery" } });
     fireEvent.change(lastName, { target: { value: "Nguyen" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("progressbar", { name: "Step 2 of 3" })).toHaveAttribute("aria-valuenow", "2");
+    expect(screen.getByRole("progressbar", { name: "Step 2 of 5" })).toHaveAttribute("aria-valuenow", "2");
 
     const email = screen.getByLabelText(/Email address/i);
     const phone = screen.getByLabelText(/Phone number/i);
-    const message = screen.getByRole("textbox", { name: /Message/i });
     expect(email).toHaveAttribute("maxlength", "254");
     expect(phone).not.toHaveAttribute("required");
-    expect(message).toHaveAttribute("maxlength", "500");
-    expect(screen.getByText("0 / 500")).toBeInTheDocument();
 
     fireEvent.change(email, { target: { value: "invalid-email" } });
     fireEvent.blur(email);
@@ -402,13 +414,21 @@ describe("contact route", () => {
     expect(email).toHaveAttribute("aria-invalid", "true");
 
     fireEvent.change(email, { target: { value: "avery@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Verify your email" });
+    fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByRole("heading", { name: "Your message" });
+    const message = screen.getByRole("textbox", { name: /Message/i });
+    expect(message).toHaveAttribute("maxlength", "500");
+    expect(screen.getByText("0 / 500")).toBeInTheDocument();
     fireEvent.change(message, { target: { value: "a".repeat(501) } });
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(screen.getByText("Keep your message to 500 characters or fewer")).toHaveAttribute("role", "alert");
 
     fireEvent.change(message, { target: { value: "Professional inquiry" } });
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    expect(screen.getByRole("progressbar", { name: "Step 3 of 3" })).toHaveAttribute("aria-valuenow", "3");
+    expect(screen.getByRole("progressbar", { name: "Step 5 of 5" })).toHaveAttribute("aria-valuenow", "5");
   });
 
   it("requires both acknowledgments and shows their count in the step header", async () => {
@@ -454,7 +474,7 @@ describe("contact route", () => {
     const submissionId = await completeVerification();
     now += 60_000;
     completeName("  Avery  ", "  Nguyen  ");
-    completeDetails({
+    await completeDetails({
       email: "  avery@example.com  ",
       phone: "  +1 (425) 555-0123  ",
       message: "  Please send the resume when convenient.  "
@@ -464,6 +484,8 @@ describe("contact route", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     await waitFor(() => expect(callsFor(fetchMock, "/api/contact")).toHaveLength(1));
     expect(fetchMock.mock.calls.map(([input]) => requestUrl(input as RequestInfo | URL))).toEqual([
+      "/api/contact/verify",
+      "/api/contact/verify",
       "/api/contact/verify",
       "/api/contact"
     ]);
@@ -655,7 +677,8 @@ describe("contact route", () => {
     expect(secondSubmissionId).not.toBe(firstSubmissionId);
     expect(screen.queryByText("Preserve this reviewed inquiry")).not.toBeInTheDocument();
 
-    await completeVerification("review");
+    await completeVerification("details");
+    await completeExistingEmailProof();
     expect(within(containerFromClass("contact-review")).getByText("Preserve this reviewed inquiry")).toBeInTheDocument();
     screen.getAllByRole("checkbox").forEach((checkbox) => {
       expect(checkbox).toBeChecked();
@@ -713,7 +736,8 @@ describe("contact route", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start fresh secured request" }));
     const nextWidget = await currentGateWidget();
     expect(nextWidget).not.toHaveAttribute("data-cdata", firstSubmissionId);
-    await completeVerification("review");
+    await completeVerification("details");
+    await completeExistingEmailProof();
     expect(within(containerFromClass("contact-review")).getByText("Potentially partial delivery")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByRole("heading", { name: "Thanks for reaching out" })).toBeInTheDocument();
@@ -740,7 +764,7 @@ describe("contact route", () => {
     fireEvent.blur(email);
     expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
     fireEvent.change(email, { target: { value: "recruiter@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    await completeExistingEmailProof();
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     screen.getAllByRole("checkbox").forEach((checkbox) => expect(checkbox).toBeChecked());
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
@@ -756,7 +780,7 @@ describe("contact route", () => {
     render(<ContactPage />);
     const firstSubmissionId = await completeVerification();
     completeName();
-    completeDetails({ email: "first@example.com", message: "First logical message" });
+    await completeDetails({ email: "first@example.com", message: "First logical message" });
     acceptAcknowledgments();
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByRole("heading", { name: "Thanks for reaching out" })).toBeInTheDocument();
@@ -773,7 +797,7 @@ describe("contact route", () => {
     await completeVerification();
     expect(screen.getByLabelText(/First name/i)).toHaveValue("");
     completeName("Jordan", "Lee");
-    completeDetails({ email: "second@example.com", message: "Second logical message" });
+    await completeDetails({ email: "second@example.com", message: "Second logical message" });
     acceptAcknowledgments();
     fireEvent.click(screen.getByRole("button", { name: "Send request" }));
     expect(await screen.findByRole("heading", { name: "Thanks for reaching out" })).toBeInTheDocument();
@@ -800,6 +824,177 @@ describe("contact route", () => {
       startedAt: 1_700_000_120_000,
       submissionId: secondSubmissionId
     });
+  });
+
+  it("sends and verifies a formatted code, rejects invalid codes, and supports resend", async () => {
+    const requests: Record<string, string>[] = [];
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, string>;
+      requests.push(body);
+      return body.operation === "verify_email_code" && requests.filter((request) => request.operation === body.operation).length === 1
+        ? Response.json({ ok: false, error: "invalid_email_code" }, { status: 400 })
+        : Response.json({ ok: true });
+    } });
+    render(<ContactPage />);
+    const submissionId = await completeVerification();
+    completeName();
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Verify your email" });
+    const code = screen.getByLabelText(/Verification code/i);
+    expect(code).toHaveAttribute("autocomplete", "one-time-code");
+    expect(code).toHaveAttribute("inputmode", "numeric");
+    fireEvent.change(code, { target: { value: "1234-5678" } });
+    expect(code).toHaveValue("1234-5678");
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    expect(await screen.findByText(/That code is invalid or expired/)).toHaveAttribute("role", "alert");
+    expect(code).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => expect(code).toHaveValue(""));
+    fireEvent.change(code, { target: { value: "12345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByRole("heading", { name: "Your message" });
+    expect(requests.slice(1)).toEqual([
+      { operation: "send_email_code", submissionId, email: "avery@example.com" },
+      { operation: "verify_email_code", submissionId, email: "avery@example.com", code: "12345678" },
+      { operation: "send_email_code", submissionId, email: "avery@example.com" },
+      { operation: "verify_email_code", submissionId, email: "avery@example.com", code: "12345678" }
+    ]);
+  });
+
+  it.each([
+    ["email_validation_unavailable", 503, /Email validation is temporarily unavailable.*No code was sent/i],
+    ["service_unavailable", 503, /Email verification is temporarily unavailable.*No code was sent/i],
+    ["invalid_request", 400, /couldn’t accept these details.*Check your email address/i]
+  ] as const)("keeps details editable when %s prevents sending a code", async (error, status, message) => {
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      return body.operation === "send_email_code"
+        ? Response.json({ ok: false, error }, { status })
+        : Response.json({ ok: true });
+    } });
+    render(<ContactPage />);
+    await completeVerification();
+    completeName();
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.getByRole("heading", { name: "How can I reach you?" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Email address/i)).toHaveValue("avery@example.com");
+    expect(screen.queryByRole("heading", { name: "Verify your email" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the code step available if a resend fails before sending", async () => {
+    let sends = 0;
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      if (body.operation === "send_email_code" && ++sends === 2) {
+        return Response.json({ ok: false, error: "email_validation_unavailable" }, { status: 503 });
+      }
+      return Response.json({ ok: true });
+    } });
+    render(<ContactPage />);
+    await completeVerification();
+    completeName();
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Verify your email" });
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No code was sent/i);
+    expect(screen.getByLabelText(/Verification code/i)).toBeInTheDocument();
+  });
+
+  it("allows a delivered code after an ambiguous send response", async () => {
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      return body.operation === "send_email_code"
+        ? Response.json({ ok: false, error: "service_unavailable" }, { status: 502 })
+        : Response.json({ ok: true });
+    } });
+    render(<ContactPage />);
+    await completeVerification();
+    completeName();
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByRole("heading", { name: "Verify your email" });
+    expect(screen.getByText(/could not confirm whether the code was sent/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    expect(await screen.findByRole("heading", { name: "Your message" })).toBeInTheDocument();
+  });
+
+  it("honors the resend delay from successful and rate-limited sends", async () => {
+    let sendAttempts = 0;
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      if (body.operation !== "send_email_code") return Response.json({ ok: true });
+      sendAttempts += 1;
+      return sendAttempts === 1
+        ? Response.json({ ok: true }, { headers: { "Retry-After": "60" } })
+        : Response.json({ ok: false, error: "rate_limited" }, { status: 429, headers: { "Retry-After": "30" } });
+    } });
+    render(<ContactPage />);
+    await completeVerification();
+    completeName();
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const resend = screen.getByRole("button", { name: "Resend code" });
+    expect(resend).toBeDisabled();
+    expect(screen.getByText(/request another code in 60 seconds/i)).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(resend).toBeEnabled();
+    fireEvent.click(resend);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(resend).toBeDisabled();
+    expect(screen.getByText(/request another code in 30 seconds/i)).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(resend).toBeEnabled();
+    expect(sendAttempts).toBe(2);
+  });
+
+  it("ignores an obsolete code-send response after the address changes", async () => {
+    const pending = deferred<Response>();
+    let signal: AbortSignal | undefined;
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      if (body.operation === "send_email_code") { signal = init?.signal ?? undefined; return pending.promise; }
+      return Response.json({ ok: true });
+    } });
+    render(<ContactPage />);
+    await completeVerification();
+    completeName();
+    const email = screen.getByLabelText(/Email address/i);
+    fireEvent.change(email, { target: { value: "old@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.change(email, { target: { value: "new@example.com" } });
+    expect(signal?.aborted).toBe(true);
+    await act(async () => pending.resolve(Response.json({ ok: true })));
+    expect(screen.getByRole("heading", { name: "How can I reach you?" })).toBeInTheDocument();
+  });
+
+  it("renews expired email proof without changing a locked delivery", async () => {
+    const fetchMock = installFetchMock({ contact: (attempt) => attempt === 1
+      ? Response.json({ ok: false, error: "email_verification_required" }, { status: 401 })
+      : Response.json({ ok: true }) });
+    render(<ContactPage />);
+    await reachReview({ message: "Keep this exact request" });
+    acceptAcknowledgments();
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Verify your email" });
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Verify code" })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByRole("heading", { name: "Review your request" });
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Thanks for reaching out" });
+    const bodies = callsFor(fetchMock, "/api/contact").map(([, init]) => String((init as RequestInit).body));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toBe(bodies[0]);
   });
 
   it("keeps noindex metadata while allowing legal-link discovery", () => {

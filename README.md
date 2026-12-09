@@ -324,17 +324,17 @@ The contact page is static, but its submission path crosses a narrow server trus
 
 1. The visitor completes a visible Turnstile gate before any contact fields are shown.
 2. `/api/contact/verify` accepts JSON POST from an exact allowed origin, verifies the fresh token's success, action, hostname, and submission-bound custom data, then sets a short-lived signed host-only ticket. A separate operation UUID scopes one bounded retry for transient Siteverify failures.
-3. Successful verification shows a brief success state, enables Continue, and opens the form automatically after 500 milliseconds unless the visitor continues sooner. Form timing begins when the three-step name, contact-details, and review wizard opens.
-4. The review step requires two acknowledgements, and the message is limited to 500 characters in both browser and server validation.
-5. The final Send action locks the reviewed payload. `/api/contact` validates method, media type, origin, request size, strict fields, timing, honeypot, acknowledgements, ticket binding, and the submitted address's mail-domain routing.
+3. Successful verification shows a brief success state, enables Continue, and opens the form automatically after 500 milliseconds unless the visitor continues sooner. Form timing begins when the name step opens.
+4. After entering an email and optional phone number, the visitor selects Next to request an eight-digit code. Resend delivers it to that email address. Entering the code unlocks the message step. Review requires both acknowledgments, and the message limit is 500 characters.
+5. The final Send action locks the reviewed payload. `/api/contact` validates method, media type, origin, request size, strict fields, timing, honeypot, acknowledgements, the Turnstile ticket, proof of access to the submitted mailbox, and the mail domain’s routing.
 6. D1 reserves one of two slots for a keyed normalized address during a rolling 24-hour window and binds same-ID retries to an opaque keyed payload fingerprint, without storing raw contact fields.
 7. Resend accepts the visitor confirmation first and then the owner notification, each with a separate submission-scoped idempotency key.
 
-The Functions return specific safe error codes with generic provider details, set their own no-store and security headers, and keep the recipient and provider credentials server-side. Full submissions are not stored in D1; it contains only the submission UUID, address HMAC, opaque keyed full-payload fingerprint, and reservation timestamps. Request bodies and personal fields must not be logged.
+The Functions return specific safe error codes with generic provider details, set their own no-store and security headers, and keep the recipient and provider credentials server-side. D1 stores pseudonymous challenge and quota records, including keyed digests, timestamps, and attempt counts. Request bodies and personal fields must not be logged.
 
 Every new logical message requires a fresh single-use Turnstile token before its fields open. A valid 30-minute ticket can support only the same locked delivery and its retries; it cannot authorize another new message.
 
-The D1 quota limits a supplied address but cannot authenticate its owner or collapse every alias. Cloudflare WAF rate limiting for both JSON paths remains an operator-managed defense in depth. Repository code and tests cannot prove the live rule or the response customization available on the active Cloudflare plan.
+The code verifies access to the destination inbox. D1 independently limits verification emails and final deliveries. Cloudflare WAF rate limiting for both JSON paths remains an operator-managed defense in depth. Repository code and tests cannot prove the live rule or the response customization available on the active Cloudflare plan.
 
 See [Contact system](docs/security/CONTACT_SYSTEM.md), [Security](docs/security/SECURITY.md), and [Security checklist](docs/security/SECURITY_CHECKLIST.md).
 
