@@ -46,7 +46,7 @@ See [Content Pipeline: Source modes](CONTENT_PIPELINE.md#source-modes) for the c
 5. Keep only content and destinations approved for anonymous publication.
 6. Regenerate immediately so normalization and validation catch mistakes close to the edit.
 
-The canonical `experience.csv` header includes `links`. The production workbook may temporarily use the exact preceding Experience header without that column; it generates an empty links list only. Remote generation from main or develop therefore drops Experience resources under that legacy header. Before deployment, migrate the production worksheet to the canonical header, add the SIO and Treasury rows with their `links` values, retain every canonical header exactly once, and test its anonymous XLSX export.
+The canonical `experience.csv` header includes `links`. The production workbook may temporarily use the exact preceding Experience header without that column; it generates an empty links list only, so Experience resources are omitted. When migrating to the canonical header, retain every canonical header exactly once and test the anonymous XLSX export.
 
 Do not add a fixed number of rows merely to match the current snapshot. The schema does not require fixed counts for collections, skill categories, or Home cards. Use selection flags, ordering fields, and positive Home limits to control presentation.
 
@@ -199,6 +199,23 @@ For an immediate workbook release check, dispatch the repository workflow rather
 
 ### Experience workbook handoff
 
-Apply the checked-in `experience.csv` values to the production Experience worksheet by stable `id`, preserving the exact canonical headers and existing unrelated cells. For `cdao-some-kinda-engineer`, set `title` to `Cybersecurity Engineer`, `organization` to `DoW Super Intelligence Office (SIO)`, `organization_logo` to `/images/organizations/sio_logo.svg`, and `organization_logo_alt` to `DoW Super Intelligence Office (SIO) emblem`; leave `type`, `home_summary`, `detail_summary`, `bullets`, `skills`, and `links` empty. For `us-treasury-ai-engineer`, clear `links` and leave those same detail fields empty. Set `research-assistant-software-engineering` title to `Graduate Research Assistant`, `undergraduate-researcher-adversarial-ml` title to `Undergraduate Researcher`, and `research-assistant-ai-ml` title to `Research Assistant`. Set the `teaching-assistant` and `undergraduate-researcher-adversarial-ml` locations to `Seattle, Washington, United States`; retain Bothell for both research assistant rows.
+Match existing Experience rows by `id`; update them in place and do not duplicate them. Apply these cells and preserve unrelated cells and ordering. `Empty` means clear the cell. If the supported legacy Experience header has no `links` column, leave that header intact; generation supplies empty links.
 
-In Profile, set `current_title` to `Cybersecurity Engineer`, `current_company` to `DoW Super Intelligence Office (SIO)`, and `experience_summary` to the matching checked-in template value. Retain `current_experience_id` as `cdao-some-kinda-engineer`; the stable ID is not a visible organization name.
+| Worksheet row ID or key | Field | New value |
+| --- | --- | --- |
+| Experience `cdao-some-kinda-engineer` | `title` | `Cybersecurity Engineer` |
+| Experience `cdao-some-kinda-engineer` | `organization` | `DoW Super Intelligence Office (SIO)` |
+| Experience `cdao-some-kinda-engineer` | `organization_logo` | `/images/organizations/sio_logo.svg` |
+| Experience `cdao-some-kinda-engineer` | `organization_logo_alt` | `DoW Super Intelligence Office (SIO) emblem` |
+| Experience `cdao-some-kinda-engineer` | `type`, `home_summary`, `detail_summary`, `bullets`, `skills`, `links` | Empty |
+| Experience `us-treasury-ai-engineer` | `type`, `home_summary`, `detail_summary`, `bullets`, `skills`, `links` | Empty |
+| Experience `research-assistant-software-engineering` | `title` | `Graduate Research Assistant` |
+| Experience `teaching-assistant` | `location` | `Seattle, Washington, United States` |
+| Experience `undergraduate-researcher-adversarial-ml` | `title` | `Undergraduate Researcher` |
+| Experience `undergraduate-researcher-adversarial-ml` | `location` | `Seattle, Washington, United States` |
+| Experience `research-assistant-ai-ml` | `title` | `Research Assistant` |
+| Profile `current_title` | Value | `Cybersecurity Engineer` |
+| Profile `current_company` | Value | `DoW Super Intelligence Office (SIO)` |
+| Profile `experience_summary` | Value | My experience spans engineering with the DoW Super Intelligence Office (SIO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses. |
+
+Preserve `current_experience_id` as `cdao-some-kinda-engineer` and the Bothell locations for both research assistant rows. The stable ID is not a visible organization name.
