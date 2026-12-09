@@ -22,8 +22,8 @@ export function runPreflightChecks(checks, { environment, projectRoot, execute =
   const cleanEnv = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "CI"].filter((key) => environment[key] !== undefined).map((key) => [key, environment[key]]));
   const options = { cwd: projectRoot, env: cleanEnv, stdio: ["ignore", "pipe", "pipe"], timeout: 120_000, maxBuffer: 8 * 1024 * 1024 };
   const vitest = (files, pattern, requiredNames) => {
-    const args = ["node_modules/vitest/vitest.mjs", "run", ...files, ...(pattern ? ["-t", pattern] : []), "--reporter=json"];
-    const report = JSON.parse(execute(process.execPath, args, options).toString("utf8"));
+    const args = ["node_modules/vitest/vitest.mjs", "run", ...files, ...(pattern ? ["-t", pattern] : [])];
+    const report = JSON.parse(execute(process.execPath, args, { ...options, env: { ...cleanEnv, PORTFOLIO_PREFLIGHT_REPORT: "json" } }).toString("utf8"));
     if (!Number.isSafeInteger(report.numPassedTests) || report.numPassedTests < 1 || report.numFailedTests !== 0 || !Array.isArray(report.testResults)) throw new Error("No passing tests or failed tests.");
     const passed = report.testResults.flatMap((suite) => suite.assertionResults ?? []).filter((result) => result.status === "passed").map((result) => result.fullName);
     if (requiredNames.some((name) => passed.filter((actual) => actual === name).length !== 1)) throw new Error("Required test missing.");

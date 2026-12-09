@@ -34,7 +34,8 @@ describe("dependency preflight selection", () => {
     } });
     expect(calls).toHaveLength(2);
     expect(calls[1].args).toContain("workbook dependency boundary");
-    expect(calls[0].options.env).toEqual({ PATH: "/bin" });
+    expect(calls[0].options.env).toEqual({ PATH: "/bin", PORTFOLIO_PREFLIGHT_REPORT: "json" });
+    expect(calls[0].args).not.toContain("--reporter=json");
   });
   it("requires the Dependabot contract and avoids repeating shared tests", () => {
     const names = [
@@ -53,6 +54,7 @@ describe("dependency preflight selection", () => {
     expect(() => runPreflightChecks(["workflow"], { projectRoot: ".", environment: {}, execute: () => report(names.slice(0, -1)) })).toThrow(/workflow checks failed/);
   });
   it("fails closed when selected pin, workflow, or infrastructure checks fail or run no tests", () => {
+    expect(() => runPreflightChecks(["npm"], { projectRoot: ".", environment: {}, execute: () => Buffer.from("JSON report written to output.json") })).toThrow(/npm checks failed/);
     for (const check of ["npm", "workflow", "infrastructure"]) {
       expect(() => runPreflightChecks([check], { projectRoot: ".", environment: {}, execute: () => { throw new Error("untrusted output"); } })).toThrow(`Dependency preflight ${check} checks failed.`);
     }

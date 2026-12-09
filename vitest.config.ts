@@ -10,6 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    reporters: process.env.PORTFOLIO_PREFLIGHT_REPORT === "json" ? [["json", { stdout: true }]] : undefined,
     exclude: [...configDefaults.exclude, "tests/e2e/**", "scripts/release/**/*.browser.spec.ts", "infra/tests/**"],
     fileParallelism: false,
     globals: true,

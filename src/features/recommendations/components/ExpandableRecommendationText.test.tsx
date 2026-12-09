@@ -27,6 +27,7 @@ function installReducedMotionPreference(matches: boolean, phone = false) {
 describe("ExpandableRecommendationText", () => {
   const observe = vi.fn();
   const disconnect = vi.fn();
+  let quoteStyle: HTMLStyleElement | undefined;
 
   beforeEach(() => {
     observe.mockReset();
@@ -42,6 +43,8 @@ describe("ExpandableRecommendationText", () => {
   });
 
   afterEach(() => {
+    quoteStyle?.remove();
+    quoteStyle = undefined;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -195,6 +198,11 @@ describe("ExpandableRecommendationText", () => {
 
   it("supports a three-line preview and remeasures when the line count changes", async () => {
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(240);
+    // The production quote uses 14px text at a 1.55 line height. jsdom does
+    // not load the application's stylesheet or perform layout.
+    quoteStyle = document.createElement("style");
+    quoteStyle.textContent = ".recommendation-expandable__quote { line-height: 21.7px; }";
+    document.head.append(quoteStyle);
     const { container, rerender } = render(
       <ExpandableRecommendationText
         collapsedLineCount={3}
@@ -221,7 +229,7 @@ describe("ExpandableRecommendationText", () => {
 
     await waitFor(() => {
       expect(root).toHaveAttribute("data-collapsed-lines", "4");
-      expect(root?.style.getPropertyValue("--recommendation-collapsed-height")).toBe("88px");
+      expect(root?.style.getPropertyValue("--recommendation-collapsed-height")).toBe("87px");
     });
   });
 

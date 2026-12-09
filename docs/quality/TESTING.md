@@ -6,9 +6,9 @@ Smart Portfolio uses a layered quality gate for documentation, static content, R
 
 | Setting | Value |
 | --- | --- |
-| Node.js | 22.13 or newer locally, Node.js 22 in CI |
+| Node.js | ^22.22.2, ^24.15.0, or >=26.0.0 locally; Node.js 22 in CI |
 | Package installation | `npm ci` from `package-lock.json` in CI |
-| Test runner | Vitest 4.1.12 |
+| Test runner | Vitest 5.1.1 |
 | Default test environment | jsdom |
 | DOM assertions | Testing Library and `@testing-library/jest-dom` |
 | Browser runner | Playwright 1.x with Chromium plus narrow Firefox critical, WebKit critical, and WebKit mobile Research/Projects projects |
