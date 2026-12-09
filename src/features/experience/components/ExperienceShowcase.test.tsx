@@ -39,7 +39,7 @@ const treasuryExperience: ExperienceItem = {
   showOnHome: true
 };
 
-const cdaoExperience: ExperienceItem = {
+const sioExperience: ExperienceItem = {
   id: "cdao-some-kinda-engineer",
   title: "Cybersecurity Engineer",
   organization: "DoW Super Intelligence Office (SIO)",
@@ -246,7 +246,7 @@ describe("ExperienceShowcase", () => {
 
     try {
       const { container } = render(
-        <ExperienceShowcase items={[cdaoExperience]} motionEnabled={false} summary={experienceSummary} />
+        <ExperienceShowcase items={[sioExperience]} motionEnabled={false} summary={experienceSummary} />
       );
 
       expect(screen.queryByText("Details not yet available.")).not.toBeInTheDocument();
@@ -299,7 +299,7 @@ describe("ExperienceShowcase", () => {
 
   it("keeps current-role static HTML readable without a clock-dependent duration", () => {
     const markup = renderToStaticMarkup(
-      <ExperienceShowcase items={[cdaoExperience]} motionEnabled={false} summary={experienceSummary} />
+      <ExperienceShowcase items={[sioExperience]} motionEnabled={false} summary={experienceSummary} />
     );
 
     expect(markup).toContain("Oct 2026 – Present");

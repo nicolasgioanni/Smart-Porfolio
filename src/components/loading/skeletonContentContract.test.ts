@@ -132,7 +132,7 @@ describe("skeleton source contracts", () => {
 
     expect(experienceFallback).not.toBeNull();
     expect(experienceFallback?.description).toBe(
-      "My experience spans engineering with the DoW Chief Digital & Artificial Intelligence Office (CDAO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
+      "My experience spans engineering with the DoW Super Intelligence Office (SIO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
     );
     expect(resolveRouteHeaderContent(siteRoutes.experience, { profile: { experienceSummary: generatedSummary } })?.description).toBe(
       generatedSummary
