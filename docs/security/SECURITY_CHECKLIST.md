@@ -64,9 +64,15 @@ Use this checklist with [Contact System](CONTACT_SYSTEM.md), [Security](SECURITY
 - Return silent `200 {"ok":true}` for a non-empty honeypot or completion under 1,200 milliseconds, with no Resend call.
 - Require a valid ticket and matching submission UUID before normal provider delivery. Do not claim the ticket is checked before all field parsing.
 
+## Inbox verification
+
+- Require a valid Turnstile ticket before issuing or checking an email code. Check routing, a resend cooldown, and separate email, IP and environment budgets before sending.
+- Generate eight cryptographically random digits, enforce expiry and bounded guesses, and atomically consume a correct code. Check a replaced code and concurrent attempts against the persisted challenge.
+- Require mailbox proof for the same draft and destination before final delivery. Cover expired proof, a changed destination, direct delivery without proof, and locked retries after a ticket refresh.
+
 ## Client retry and email delivery
 
-- Send no contact fields to `/api/contact/verify` and do not send the Turnstile token to `/api/contact`.
+- Accept only the draft UUID and token in the Turnstile exchange. Limit the email-code operations to their discriminator, UUID, email address, and, on confirmation, eight ASCII digits.
 - Keep the contact draft in React memory and use same-origin credentials for both requests.
 - Keep fields unavailable until server verification succeeds. Preserve the brief automatic success transition and Continue fallback. Lock the reviewed payload, navigation, acknowledgments, and repeated Send actions during delivery.
 - Require same-ticket retries to reuse the same UUID, start time, acknowledgment values, and byte-equivalent JSON body.
@@ -84,8 +90,8 @@ Use this checklist with [Contact System](CONTACT_SYSTEM.md), [Security](SECURITY
 ## Privacy, storage, and logging
 
 - Keep the contact draft out of local storage and session storage.
-- Keep contact fields out of the ticket and the verification request.
-- Keep D1 limited to submission UUID, normalized-email and canonical-IP HMACs, keyed payload and configuration fingerprints, renderer version, reservation epoch seconds, and expiry epoch seconds; store no raw IP, contact fields, or delivery content.
+- Keep raw contact details out of verification cookies, and send only the selected address and code in the corresponding mailbox operations.
+- Store keyed digests and pseudonymous quota and challenge metadata in D1. Keep plaintext codes, contact fields, IPs, and message contents out of database rows and logs.
 - Confirm expired rows are removed during reservation cleanup, same-ID retries require matching address and payload hashes, changed replay is rejected, and D1 failures fail closed.
 - Account for Cloudflare, Turnstile, Resend, receiving mailboxes, and the visitor's mailbox as processors or retention locations outside the repository.
 - Keep `TURNSTILE_SECRET_KEY`, `RESEND_API_KEY`, and `CONTACT_RECIPIENT_EMAIL` server-only.

@@ -19,7 +19,18 @@ import {
 import { oversizedJsonResponse, stalledJsonResponse } from "../testSupport/streams";
 import { createDeadline, type Deadline } from "../_shared/contact/transport";
 import { canonicalizeIp } from "../_shared/contact/reservation";
+import { createVerificationEmailMessage } from "../_shared/contact/delivery";
 import { onRequest } from "./contact";
+
+// Reservation and delivery tests use the reservation-only D1 fake below. Real proof
+// validation is exercised separately against local workerd and D1.
+vi.mock("../_shared/contact/emailVerification", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../_shared/contact/emailVerification")>();
+  return {
+    ...actual,
+    hasValidEmailProof: async (request: Request) => request.headers.get("Cookie")?.includes("fixture_email_proof=ok") ? "valid" : "invalid"
+  };
+});
 
 const privateRecipient = "private-owner@example.net";
 const configuredFromEmail = "Nicolas Gioanni <noreply@mail.nicolasmgioanni.dev>";
@@ -214,7 +225,7 @@ async function invoke(request: Request, environment: ContactEnv = env) {
 async function ticketCookie(id = submissionId, issuedAt = Date.now(), environment: ContactEnv = env): Promise<string> {
   const ticket = await createContactTicket(id, environment, issuedAt);
   if (!ticket) throw new Error("Expected a contact ticket in the test setup.");
-  return `${CONTACT_TICKET_COOKIE_NAME}=${ticket}`;
+  return `${CONTACT_TICKET_COOKIE_NAME}=${ticket}; fixture_email_proof=ok`;
 }
 
 function mxResponse(exchange = "10 mx.example.com."): Response {
@@ -1123,6 +1134,20 @@ describe("sequential contact delivery", () => {
 });
 
 describe("contact email templates", () => {
+  it("preserves leading zeroes in both verification email formats", () => {
+    const message = createVerificationEmailMessage("avery@example.com", "00001234", configuredFromEmail, configuredReplyToEmail);
+    expect(message.to).toEqual(["avery@example.com"]);
+    expect(message.from).toBe(configuredFromEmail);
+    expect(message.reply_to).toBe(configuredReplyToEmail);
+    for (const content of [message.text, message.html]) {
+      expect(content).toContain("0000-1234");
+      expect(content).toContain("expires in 10 minutes");
+      expect(content).toContain("If you did not request it, you can ignore this email.");
+    }
+    expect(message.subject).not.toContain("00001234");
+    expect(message.subject).not.toContain("0000-1234");
+  });
+
   it("keeps legal content external-only and escapes all visitor-provided HTML", () => {
     const [visitor, owner] = createEmailMessages(
       validPayload({

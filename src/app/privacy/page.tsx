@@ -10,7 +10,7 @@ const privacyHeader = routeHeaderContent[siteRoutes.privacy];
 const pageTitle = privacyHeader.title;
 const pageDescription =
   "Privacy information for this portfolio, including theme storage, hosting request data, contact submissions, email communications, and visitor choices.";
-const privacyNoticeEffectiveDate = resolveLegalEffectiveDate("2026-09-09");
+const privacyNoticeEffectiveDate = resolveLegalEffectiveDate("2026-12-08");
 
 export function generateMetadata(): Metadata {
   return createPageMetadata(getPortfolioContent(), {
@@ -45,8 +45,7 @@ export default function PrivacyPage() {
         <p>
           This Notice applies to this portfolio website. The portfolio has no visitor accounts, payment processing,
           first-party analytics, advertising, or tracking pixels. It does not use advertising, analytics, or cross-site
-          tracking cookies. Its contact form uses one short-lived, essential verification cookie to enforce an upfront
-          human-verification gate and provides a direct channel for legitimate professional inquiries.
+          tracking cookies. Its contact form uses two essential verification cookies for the human-verification gate and email-address proof and provides a direct channel for legitimate professional inquiries.
         </p>
         <p>
           The portfolio owner does not sell or rent personal information, use it for targeted or cross-context behavioral
@@ -54,13 +53,13 @@ export default function PrivacyPage() {
         </p>
         <p>
           This does not mean that no personal data is ever processed. The hosting provider may process technical request
-          information, and information is processed when a visitor submits the contact form, chooses to send an email, or
+          information, and information is processed when a visitor requests an email verification code, submits the contact form, chooses to send an email, or
           opens an external destination.
         </p>
       </section>
 
       <section>
-        <h2>Browser storage and essential verification cookie</h2>
+        <h2>Browser storage and essential verification cookies</h2>
         <p>
           The site reads your browser or device light-or-dark color preference locally. In System mode, it uses that signal to
           select Light or Dark and follows later changes. The system preference is not written to browser storage or retained
@@ -71,7 +70,7 @@ export default function PrivacyPage() {
           If you explicitly select Light, My mode, or Dark, the site stores that palette value in your browser&apos;s local storage
           under the key <code>portfolio-theme</code> so the manual override can be restored on later visits. Choosing System or
           clearing the value removes the override and resumes device-preference following. The site does not present a separate
-          consent banner for this user-selected appearance setting or the essential verification cookie described below. Both
+          consent banner for this user-selected appearance setting or the essential verification cookies described below. These
           mechanisms support a visitor-requested feature or necessary abuse prevention, and neither is used by the portfolio
           owner for advertising, analytics, or cross-site tracking. The UK Information Commissioner&apos;s Office
           guidance on{" "}
@@ -87,6 +86,11 @@ export default function PrivacyPage() {
           ticket bound to one opaque submission identifier, not your name, email address, phone number, message,
           acknowledgments, or other contact content. It is cleared after successful delivery. If delivery fails, it remains
           available until its original expiry so you can retry without repeating the security check.
+        </p>
+        <p>
+          After you enter a valid email code, a second host-only, secure, script-inaccessible, same-site cookie holds an opaque
+          proof for up to two hours. It is bound to the submission and verified mailbox, contains no email address or code,
+          and is cleared after successful delivery. Both cookies may remain until expiry if delivery fails, allowing a retry.
         </p>
       </section>
 
@@ -137,21 +141,33 @@ export default function PrivacyPage() {
           opens automatically after a brief delay or sooner when you activate Continue.
         </p>
         <p>
-          Your contact-field values remain in your browser while you complete and review the form. They are transmitted over
-          HTTPS to <code>/api/contact</code> only when you choose <em>Send request</em>. That endpoint validates the signed
-          verification ticket, matching submission identifier, submitted fields, and acknowledgments. For mail-domain
+          When you request a verification code, your email address and submission identifier are sent over HTTPS to
+          <code>/api/contact/verify</code> before you select <em>Send request</em>. Resend and the receiving mail system receive
+          your address and the code to deliver that verification message. Entering the code sends it to the same endpoint;
+          it expires after 10 minutes. This confirms access to that mailbox at that time, not your identity. Your name,
+          optional phone number, message, and acknowledgments remain in your browser until you choose <em>Send request</em>,
+          when they are transmitted with the address to <code>/api/contact</code>. That endpoint validates both the signed
+          ticket and mailbox proof, matching submission identifier, submitted fields, and acknowledgments. For mail-domain
           validation, the server sends only the domain portion of the supplied address and the requested DNS record type. It
           does not send the local part of the address or other contact fields to Cloudflare&apos;s DNS-over-HTTPS resolver.
           Cloudflare describes resolver logging and retention in its{" "}
           <SmartLink href="https://developers.cloudflare.com/1.1.1.1/privacy/public-dns-resolver/">
             1.1.1.1 Public DNS Resolver privacy commitments
           </SmartLink>. This check improves input quality but does not prove that a particular mailbox exists or belongs to
-          the submitter. The endpoint does not send the Turnstile response through Cloudflare verification a second time.
+          the submitter by itself. The endpoint does not send the Turnstile response through Cloudflare verification a second time.
           After an email-provider attempt or uncertain delivery outcome, reviewed fields are locked so the request can be
           retried with the same submission identifier and idempotent delivery payloads. A still-valid signed ticket permits only that
           same locked delivery retry without another Turnstile check. If the ticket expires first, the form returns to the
           visible gate and requires a fresh token while preserving the locked delivery identity and content. Successful
           refresh returns to the locked review and does not send automatically.
+        </p>
+        <p>
+          Code requests are subject to separate cooldown and rolling limits. Cloudflare D1 stores keyed email and IP
+          digests, an opaque event identifier, and timing for those limits, plus an opaque submission identifier, keyed code
+          and proof digests, attempt counter, and expiry times for verification. It does not store the raw address, IP,
+          code, or proof in these records. Code and proof validity ends after 10 minutes and two hours respectively;
+          rate-limit events expire after 24 hours. Expired records are removed during later code-request cleanup, so they
+          may remain until subsequent traffic triggers it.
         </p>
         <p>
           Before email delivery, an eligible request reserves a slot subject to rolling limits of two per normalized email
@@ -236,9 +252,9 @@ export default function PrivacyPage() {
           backup, and operational settings, this Notice does not represent a fixed deletion date.
         </p>
         <p>
-          A manually selected theme override remains in your browser until you choose System or remove it. The contact-verification cookie is cleared
-          after successful delivery or expires after 30 minutes; a failed delivery leaves it available only for a retry during
-          that original period. Cloudflare&apos;s{" "}
+          A manually selected theme override remains in your browser until you choose System or remove it. Both verification
+          cookies are cleared after successful delivery; otherwise the ticket expires after 30 minutes and the email proof
+          after two hours. A failed delivery leaves them available for retry during their respective validity periods. Cloudflare&apos;s{" "}
           <SmartLink href="https://developers.cloudflare.com/d1/reference/data-security/">
             D1 data-security documentation
           </SmartLink>{" "}

@@ -8,6 +8,7 @@ import { routeHeaderContent } from "@/lib/content/routeHeaderContent";
 
 const securityHeader = routeHeaderContent[siteRoutes.security];
 const pageTitle = securityHeader.title;
+const securityEffectiveDate = resolveLegalEffectiveDate("2026-12-08");
 const pageDescription =
   "Security architecture, reporting instructions, testing boundaries, and coordinated-disclosure expectations for this portfolio.";
 
@@ -22,13 +23,12 @@ export function generateMetadata(): Metadata {
 export default function SecurityPage() {
   const content = getPortfolioContent();
   const contactEmail = resolveLegalContactEmail(content.siteSettings.legalContactEmail);
-  const effectiveDate = resolveLegalEffectiveDate(content.siteSettings.legalEffectiveDate);
 
   return (
     <LegalDocument
       description={securityHeader.description}
       eyebrow={securityHeader.eyebrow}
-      effectiveDate={effectiveDate}
+      effectiveDate={securityEffectiveDate}
       motionEnabled={content.siteSettings.enableScrollMotion}
       title={pageTitle}
     >
@@ -78,13 +78,20 @@ export default function SecurityPage() {
           with domain-separated HKDF from the existing server-only Turnstile secret rather than a new secret.
         </p>
         <p>
+          Before final submission, the visitor requests a code sent through Resend to the supplied email address. The address
+          and submission identifier are sent for this request, and the entered code is sent for verification; other contact
+          details stay in the browser until final submission. The single-use code expires after 10 minutes and is subject to
+          attempt and sending limits. A successful check sets a second host-only, secure, script-inaccessible, same-site cookie
+          containing an opaque proof valid for up to two hours and bound to the submission and mailbox.
+        </p>
+        <p>
           Browser-side field checks improve usability but are not treated as a security boundary. Opening the form after
           successful verification records the form-start time, so time spent at the gate does not satisfy the minimum
           completion check. The final
           <code>/api/contact</code> endpoint validates the signed ticket and matching submission identifier without calling
           Siteverify a second time. It independently performs schema, type, length, email, required-acknowledgment, timing,
           honeypot, and bounded mail-domain DNS validation, and returns generic JSON errors that do not expose provider
-          responses or private configuration. Successful delivery clears the cookie. A delivery failure retains the
+          responses or private configuration. Successful delivery clears both cookies. A delivery failure retains the
           still-valid ticket for retry until its original expiry. An expired ticket returns the visitor to the visible gate.
           Successful refresh returns to locked review without sending automatically. After an
           email-provider attempt or uncertain delivery outcome, reviewed fields remain locked so any retry uses the same
@@ -93,13 +100,19 @@ export default function SecurityPage() {
         <p>
           Email delivery uses a fixed, verified sender identity. Automated confirmation mail is sent from
           noreply@mail.nicolasmgioanni.dev and directs follow-up to the public ngioanni@uw.edu address. The submitted visitor
-          address that passes format and mail-domain routing checks receives the confirmation and is used as the reply-to
+          address that passes format and mail-domain routing checks and mailbox verification receives the confirmation and is used as the reply-to
           address on the private owner notification, but it cannot control the sender, private destination, or other mail
           headers. The private owner destination and all provider secrets remain server-side and are not returned to the
           browser. The confirmation is submitted to Resend first; the private owner notification is submitted only after that
           request is accepted. Separate submission-scoped idempotency keys make a partial-failure retry safe without
-          duplicating an already accepted confirmation. A fresh gate is required for the next new message, while a valid
-          30-minute ticket can authorize only the same locked delivery and its retries.
+          duplicating an already accepted confirmation. A fresh gate is required for the next new message. A still-valid
+          ticket and mailbox proof can authorize the same locked delivery and its retries.
+        </p>
+        <p>
+          D1 stores keyed code and proof digests, an attempt counter and expiry times, together with keyed email and IP
+          digests, an opaque event identifier and timing for code-send limits. Code validity lasts 10 minutes, proof validity
+          up to two hours, and send-limit events expire after 24 hours; expired records are removed by later code-request
+          cleanup. Raw codes and proof values are not stored in D1.
         </p>
         <p>
           The application enforces rolling limits of two reservations per normalized email address per 24 hours, ten per IP

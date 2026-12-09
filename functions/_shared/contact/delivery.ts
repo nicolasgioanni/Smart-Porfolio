@@ -147,6 +147,19 @@ export function createEmailMessages(
   ];
 }
 
+export function createVerificationEmailMessage(email: string, code: string, from: string, replyTo: string): EmailMessage {
+  const formatted = `${code.slice(0, 4)}-${code.slice(4)}`;
+  const text = `Your contact form verification code is ${formatted}.\n\nThis code expires in 10 minutes. If you did not request it, you can ignore this email.`;
+  return {
+    from,
+    to: [email],
+    reply_to: replyTo,
+    subject: "Your contact verification code",
+    text,
+    html: emailShell("EMAIL VERIFICATION", "Your verification code", `<p style="margin:0 0 20px;color:#334155;line-height:1.65;">Enter this code in the contact form:</p><p style="margin:0 0 20px;color:#102a46;font-size:28px;font-weight:700;letter-spacing:3px;">${formatted}</p><p style="margin:0;color:#475569;font-size:13px;line-height:1.6;">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>`)
+  };
+}
+
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => {
     switch (character) {
@@ -164,7 +177,7 @@ export function escapeHtml(value: string): string {
   });
 }
 
-async function sendResendEmail(
+export async function sendResendEmail(
   message: EmailMessage,
   apiKey: string,
   idempotencyKey: string,
