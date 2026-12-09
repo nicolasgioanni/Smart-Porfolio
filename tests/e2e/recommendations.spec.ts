@@ -261,6 +261,44 @@ async function getVerificationGeometry(link: Locator) {
   });
 }
 
+async function getVerificationAlignment(card: Locator) {
+  return card.evaluate((element) => {
+    const row = element.querySelector<HTMLElement>(".recommendation-card__identity-row")!;
+    const name = row.querySelector<HTMLElement>(".recommendation-card__name")!;
+    const label = row.querySelector<HTMLElement>(".recommendation-verification-link__text")!;
+    const icon = row.querySelector<SVGElement>(".recommendation-verification-link__icon")!;
+    const nameRange = document.createRange();
+    nameRange.selectNodeContents(name);
+    const lines = Array.from(nameRange.getClientRects());
+    const labelRange = document.createRange();
+    labelRange.selectNodeContents(label);
+    const labelRect = labelRange.getBoundingClientRect();
+    const iconRect = icon.getBoundingClientRect();
+    const firstLine = lines[0]!;
+
+    return {
+      iconCenter: (iconRect.top + iconRect.bottom) / 2,
+      labelCenter: (labelRect.top + labelRect.bottom) / 2,
+      labelRight: labelRect.right,
+      lineCount: lines.length,
+      nameCenter: (firstLine.top + firstLine.bottom) / 2,
+      nameRight: firstLine.right,
+      rowRight: row.getBoundingClientRect().right,
+      iconLeft: iconRect.left
+    };
+  });
+}
+
+async function expectVerificationAlignment(card: Locator, wrapped = false) {
+  const geometry = await getVerificationAlignment(card);
+  if (wrapped) expect(geometry.lineCount).toBeGreaterThan(1);
+  expect(Math.abs(geometry.nameCenter - geometry.labelCenter)).toBeLessThanOrEqual(3);
+  expect(Math.abs(geometry.nameCenter - geometry.iconCenter)).toBeLessThanOrEqual(3);
+  expect(geometry.nameRight).toBeLessThanOrEqual(geometry.iconLeft + 1);
+  expect(geometry.rowRight - geometry.labelRight).toBeGreaterThanOrEqual(-1);
+  expect(geometry.rowRight - geometry.labelRight).toBeLessThanOrEqual(10);
+}
+
 test.describe("recommendation cards", () => {
   test("renders generated verification destinations with stable interaction geometry across Home and detail palettes", async ({ page }) => {
     const generatedContent = readGeneratedPortfolioContent();
@@ -346,6 +384,40 @@ test.describe("recommendation cards", () => {
       ).toBe(true);
     }
   });
+
+  for (const hasTouch of [false, true]) {
+    test.describe(`verification alignment with ${hasTouch ? "coarse" : "fine"} pointer`, () => {
+      test.use({ hasTouch });
+
+      test("aligns verification with the first name line on Home and detail cards", async ({ page }) => {
+        for (const width of [390, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+
+          for (const [path, selector] of [
+            ["/", ".home-recommendations__item"],
+            ["/recommendations", ".recommendations-list__item"]
+          ] as const) {
+            await page.goto(path);
+            await settleLayout(page, { waitForNetworkIdle: true });
+            const verifiedCards = page.locator(selector).filter({ has: page.locator(".recommendation-verification-link") });
+            const verifiedCount = await verifiedCards.count();
+
+            for (let index = 0; index < verifiedCount; index += 1) {
+              await expectVerificationAlignment(verifiedCards.nth(index));
+            }
+
+            if (verifiedCount > 0) {
+              const wrappedCard = verifiedCards.first();
+              await wrappedCard.locator(".recommendation-card__name").evaluate((name) => {
+                name.textContent = "Alexandria Very Long Recommender Name For Wrapping";
+              });
+              await expectVerificationAlignment(wrappedCard, true);
+            }
+          }
+        }
+      });
+    });
+  }
 
   test("keeps desktop rows fixed and dims exactly the cards covered by the active overlay", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
