@@ -1,3 +1,4 @@
+import { existsSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pullRequestPaths, selectPreflightChecks, runPreflightChecks } from "./dependencyPreflight.mjs";
 import { repository } from "./plan.mjs";
@@ -14,6 +15,12 @@ function runGit(root, ...args) {
   return Buffer.from("package-lock.json\0other.txt\0");
 }
 
+function writeReport(args, report) {
+  const output = args[args.indexOf("--outputFile") + 1];
+  writeFileSync(output, JSON.stringify(report));
+  return Buffer.from("JSON report written to " + output);
+}
+
 describe("dependency preflight selection", () => {
   it("selects dependency and workflow changes including removed rename names", () => {
     expect(selectPreflightChecks(pullRequestPaths({ candidate, environment, event, projectRoot: ".", runGit }))).toEqual(["npm"]);
@@ -26,13 +33,16 @@ describe("dependency preflight selection", () => {
     expect(selectPreflightChecks(["infra/states/x/main.tf"])).toEqual(["infrastructure"]);
     const calls = [];
     runPreflightChecks(["npm"], { projectRoot: ".", environment: { PATH: "/bin", GITHUB_OUTPUT: "private", GITHUB_ENV: "private", CUSTOM_SECRET: "secret" }, execute: (binary, args, options) => {
-      calls.push({ args, options }); return Buffer.from(JSON.stringify({ numPassedTests: 3, numFailedTests: 0, testResults: [{ assertionResults: [
+      calls.push({ args, options }); return writeReport(args, { numPassedTests: 3, numFailedTests: 0, testResults: [{ assertionResults: [
         "package and CI deployment automation pins local Wrangler and writes content-version metadata after both build modes",
         "scoped dependency compatibility preserves the minimatch API used by typescript-estree's project service",
         "workbook dependency boundary pins ExcelJS directly and includes no Google API, OAuth, Drive, or Sheets clients"
-      ].map((fullName) => ({ fullName, status: "passed" })) }] }));
+      ].map((fullName) => ({ fullName, status: "passed" })) }] });
     } });
     expect(calls).toHaveLength(2);
+    const reports = calls.map(({ args }) => args[args.indexOf("--outputFile") + 1]);
+    expect(new Set(reports).size).toBe(2);
+    expect(reports.some((output) => existsSync(output))).toBe(false);
     expect(calls[1].args).toContain("workbook dependency boundary");
     expect(calls[0].options.env).toEqual({ PATH: "/bin" });
   });
@@ -46,17 +56,18 @@ describe("dependency preflight selection", () => {
       "CircleCI evidence workflow runs trusted default-branch code with inputs and secret only in the verifier step",
       "dependency update configuration schedules weekly reviews for npm, actions, and every Terraform state root"
     ];
-    const report = (entries) => Buffer.from(JSON.stringify({ numPassedTests: entries.length, numFailedTests: 0, testResults: [{ assertionResults: entries.map((fullName) => ({ fullName, status: "passed" })) }] }));
+    const report = (args, entries) => writeReport(args, { numPassedTests: entries.length, numFailedTests: 0, testResults: [{ assertionResults: entries.map((fullName) => ({ fullName, status: "passed" })) }] });
     const calls = [];
-    runPreflightChecks(["npm", "workflow"], { projectRoot: ".", environment: {}, execute: (binary, args) => { calls.push(args); return report(names); } });
+    runPreflightChecks(["npm", "workflow"], { projectRoot: ".", environment: {}, execute: (binary, args) => { calls.push(args); return report(args, names); } });
     expect(calls.filter((args) => args.includes("scripts/packageScripts.test.mjs"))).toHaveLength(1);
-    expect(() => runPreflightChecks(["workflow"], { projectRoot: ".", environment: {}, execute: () => report(names.slice(0, -1)) })).toThrow(/workflow checks failed/);
+    expect(() => runPreflightChecks(["workflow"], { projectRoot: ".", environment: {}, execute: (binary, args) => report(args, names.slice(0, -1)) })).toThrow(/workflow checks failed/);
   });
   it("fails closed when selected pin, workflow, or infrastructure checks fail or run no tests", () => {
     for (const check of ["npm", "workflow", "infrastructure"]) {
       expect(() => runPreflightChecks([check], { projectRoot: ".", environment: {}, execute: () => { throw new Error("untrusted output"); } })).toThrow(`Dependency preflight ${check} checks failed.`);
     }
-    expect(() => runPreflightChecks(["npm"], { projectRoot: ".", environment: {}, execute: () => Buffer.from('{"numPassedTests":0,"numFailedTests":0}') })).toThrow(/npm checks failed/);
+    expect(() => runPreflightChecks(["npm"], { projectRoot: ".", environment: {}, execute: (binary, args) => writeReport(args, { numPassedTests: 0, numFailedTests: 0 }) })).toThrow(/npm checks failed/);
+    expect(() => runPreflightChecks(["npm"], { projectRoot: ".", environment: {}, execute: () => Buffer.from("JSON report written") })).toThrow(/npm checks failed/);
   });
   it("fails closed on mismatched merge parents or malformed diff", () => {
     expect(() => pullRequestPaths({ candidate, environment, event, projectRoot: ".", runGit: () => Buffer.from(`${merge} ${head}\n`) })).toThrow(/complete pull request diff/);
