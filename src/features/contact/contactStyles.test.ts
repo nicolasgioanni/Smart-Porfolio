@@ -6,8 +6,8 @@ const contactStyles = readFileSync(path.join(process.cwd(), "src", "features", "
 const tokenStyles = readFileSync(path.join(process.cwd(), "src", "styles", "tokens.css"), "utf8");
 
 describe("contact wizard styles", () => {
-  it("supports the upfront gate, three-step flow, and standalone success layout", () => {
-    expect(contactStyles).toMatch(/\.contact-progress\s*{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s);
+  it("supports the upfront gate, five-step flow, and standalone success layout", () => {
+    expect(contactStyles).toMatch(/\.contact-progress\s*{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/s);
     expect(contactStyles).toMatch(/\.contact-success\s*{[^}]*display: grid[^}]*gap: var\(--space-6\)/s);
     expect(contactStyles).toMatch(
       /\.contact-turnstile\[data-status="ready"\] \.contact-turnstile__status-label\s*{[^}]*color: var\(--color-progress-base\)/s

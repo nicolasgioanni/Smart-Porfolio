@@ -30,6 +30,7 @@ export const priorityTestTargets = [
   "scripts/permanentBranchRuleset.test.mjs",
   "scripts/contactTransport.integration.test.ts",
   "scripts/contactQuota.workers.integration.test.ts",
+  "scripts/contactEmailVerification.workers.integration.test.ts",
   "scripts/updateContactTlds.test.mjs",
   "scripts/packageScripts.test.mjs",
   "scripts/localAutomation.test.mjs",

@@ -194,16 +194,16 @@ npx --no-install wrangler pages dev out --env-file .env
 
 Wrangler normally serves at `http://localhost:8788`. It reads local Function values from `.env`; Next.js and the content generator use the same file during the preceding build. D1 data persists under the ignored `.wrangler/` local state and does not contact production or preview unless a command explicitly requests remote mode.
 
-The visible security gate precedes three data-entry steps for names, contact details, and review. The flow is split across two same-origin endpoints:
+The visible security gate precedes five steps for names, contact details, email verification, the message, and review. The flow is split across two same-origin endpoints:
 
 1. The browser renders Turnstile with a fresh submission UUID in `cData` before showing contact fields.
 2. The browser sends the fresh Turnstile token and opaque submission ID to `/api/contact/verify`.
 3. The Function verifies the exact `portfolio_contact` action, allowed hostname, and matching `cdata`, then sets a 30-minute signed, `HttpOnly`, `Secure`, `SameSite=Strict`, host-only ticket cookie bound to the submission ID. One transient Siteverify failure receives one bounded retry with the same operation-scoped idempotency UUID.
-4. Successful verification enables Continue and opens the form after 500 milliseconds unless the visitor continues sooner. Opening the form records the form-start time. Review requires two acknowledgments, and the message accepts at most 500 characters.
+4. Successful verification enables Continue and opens the form after 500 milliseconds unless the visitor continues sooner. Opening the form records the form-start time. Selecting Next after the email and optional phone number requests a verification email. Use a development inbox you control. Enter the eight-digit code to reach the message step. Review requires two acknowledgments, and the message accepts at most 500 characters.
 5. Send request locks the reviewed payload and submits it with the same ID to `/api/contact`.
-6. The delivery Function validates the signed ticket, checks the mail domain, and reserves one of two rolling 24-hour local D1 slots without calling Siteverify again.
+6. The delivery Function validates the signed ticket and the proof for the destination mailbox, checks the mail domain, and reserves one of two rolling 24-hour local D1 slots without calling Siteverify again.
 7. It asks Resend to accept the visitor confirmation first and then the owner notification, using separate idempotency keys.
-8. Successful delivery clears the ticket. A delivery failure retains a still-valid ticket and reservation for a safe same-ID retry. An expired ticket returns the same locked UUID, start time, and payload to the gate; successful refresh returns to locked review without auto-delivery. A new logical message always receives a fresh token and UUID, then a fresh form-start time when its form opens.
+8. Successful delivery clears both verification cookies. A delivery failure retains a still-valid ticket and reservation for a safe same-ID retry. An expired ticket returns the same locked UUID, start time, and payload to the gate; successful refresh returns to locked review without auto-delivery. A new logical message always receives a fresh token and UUID, then a fresh form-start time when its form opens.
 
 Cloudflare dummy tokens report the action `test`, while the application requires `portfolio_contact`. Use a development widget that returns the configured action and custom data. Do not weaken action or submission-binding validation for local convenience.
 

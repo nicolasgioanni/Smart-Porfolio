@@ -1,6 +1,6 @@
 # Contact System
 
-The Contact route is a statically exported page with two narrowly routed Cloudflare Pages Functions. A visible Turnstile gate must succeed before contact fields are shown. Successful verification creates a short-lived signed ticket, and the later delivery request uses that ticket instead of submitting the Turnstile token again.
+The Contact route is a statically exported page with two narrowly routed Cloudflare Pages Functions. A visible Turnstile gate must succeed before contact fields are shown. Successful verification creates a short-lived signed ticket, then an emailed code verifies access to the destination inbox. Delivery requires both checks for the same draft.
 
 Use this guide for the complete request contract and trust boundary. See [Security](SECURITY.md) for the broader threat model, [Deployment](../operations/DEPLOYMENT.md) for production setup, and [Local development](../development/LOCAL_DEVELOPMENT.md#complete-contact-flow-development) for local Pages Function testing.
 
@@ -58,10 +58,19 @@ sequenceDiagram
     Verify-->>Browser: 200 and signed HttpOnly ticket cookie
     Browser-->>Visitor: Show success and enable Continue
     Browser->>Browser: After 500 ms or Continue, start form timing
-    Visitor->>Browser: Complete three steps, acknowledge twice, and select Send
+    Visitor->>Browser: Enter names, email and optional phone
+    Browser->>Verify: Request email code with UUID, email and ticket
+    Verify->>DNS: Check mail routing
+    Verify->>D1: Reserve a rate-limited challenge
+    Verify->>Resend: Send the code to this mailbox
+    Visitor->>Browser: Enter eight digits from the email
+    Browser->>Verify: Submit code, UUID, email and ticket
+    Verify->>D1: Check and consume the challenge atomically
+    Verify-->>Browser: Set HttpOnly mailbox proof
+    Visitor->>Browser: Enter message, review, acknowledge twice and select Send
     Browser->>Browser: Lock reviewed payload
-    Browser->>Deliver: POST contact JSON with same UUID and cookie
-    Deliver->>Deliver: Validate body, timing, ticket, and binding
+    Browser->>Deliver: POST contact JSON with same UUID and both cookies
+    Deliver->>Deliver: Validate body, timing, ticket and mailbox proof
     Deliver->>DNS: Validate mail-domain routing
     DNS-->>Deliver: MX or address-routing result
     Deliver->>D1: Reserve email, IP, and environment quota atomically
@@ -70,10 +79,10 @@ sequenceDiagram
     Resend-->>Deliver: Accepted
     Deliver->>Resend: Idempotent owner notification
     Resend-->>Deliver: Accepted
-    Deliver-->>Browser: 200 and clear cookie, or retryable failure
+    Deliver-->>Browser: 200 and clear both cookies, or retryable failure
 ```
 
-The two endpoint calls use `credentials: "same-origin"`, so the browser can accept and later send the host-only ticket cookie. Contact fields are not included in the verification request.
+Both endpoints use `credentials: "same-origin"` for the host-only verification cookies. The upfront Turnstile exchange contains only the token and submission UUID. The email-code operations transmit the email address before final submission.
 
 ## Client experience
 
@@ -98,13 +107,15 @@ Each new logical draft receives a cryptographically random submission UUID befor
 
 The verification well persists through loading, token confirmation, success, failure, expiry, and retry. A CSS container query reserves the documented widget height plus status and recovery rows. The full available content width chooses native normal or compact rendering before verification; the fixed native host is centered inside that measuring width. Provider removal or shrinking never moves the heading, gate actions, email alternative, or card boundary at a given viewport. Theme and width changes recreate the widget before verification when needed. During the 500-millisecond server-verified hold, a retained normal widget scales down within its presentation box if the available width falls below 300 pixels, without rerendering the provider. Later form steps may fit their content. See [Cloudflare widget sizing](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/widget-configurations/).
 
-### Three wizard steps
+### Five wizard steps
 
-The progress UI uses steps `1` through `3`:
+The progress UI uses steps `1` through `5`:
 
 1. Enter required first and last names.
-2. Enter a required email address and message, plus an optional phone number.
-3. Review the request and accept both required acknowledgments.
+2. Enter an email address and optional phone number. Next requests an email code.
+3. Enter the eight digits from the verification email, displayed as `1234-5678`. Resend is available subject to server limits.
+4. Write a message of up to 500 characters.
+5. Review the request and accept both required acknowledgments.
 
 The first acknowledgment links to the [Contact & Communication Terms](../../src/app/contact-terms/page.tsx) and permits the inquiry-related email confirmation and replies, plus a manual call or text only when a phone number is supplied. The second covers the Terms, Privacy Notice, legitimate-inquiry confirmation, and prohibited-material restrictions. The message is limited to 500 characters. Send request remains disabled until both values are true.
 
@@ -132,6 +143,9 @@ Client behavior depends on the response:
 | Delivery returns `verification_required` before any ambiguous or partial delivery | Preserve the draft, return to the gate with the same UUID, and require fresh verification before another delivery attempt. |
 | Delivery returns `verification_required` after an ambiguous or partial delivery | Keep the reviewed payload locked and preserve the original UUID and `startedAt`. A fresh token refreshes only the ticket and returns to locked review without auto-delivery. A later explicit retry reuses the UUID so both Resend idempotency keys and the request body remain unchanged. |
 | Delivery returns `request_expired` after the two-hour draft limit | Keep the reviewed values visible but stop retrying the stale frozen body. An explicit fresh-request action creates a new UUID, requires a new gate, records a new start time, and rebuilds the payload only after verification. If an earlier attempt was ambiguous, warn that it may have partially delivered before the visitor chooses to start over. |
+| Code send is throttled or its outcome is uncertain | Keep code entry available in case a message already arrived. Rate limits include a retry interval. |
+| Code is wrong, expired, or already used | Keep the code step open for another attempt or a fresh code. |
+| Delivery returns `email_verification_required` | Keep the reviewed request locked and ask for fresh inbox proof. Confirmation returns to review for an explicit retry. |
 | Delivery returns `invalid_email` | Return to the editable details step and show the red correction notice. No quota slot or email is created. |
 | Delivery returns `rate_limited` | Keep the form editable and show the red rolling-limit notice. Honor the response's `Retry-After` value. |
 | DNS validation is temporarily unavailable | Keep the form editable and show a red retry notice. No quota slot or email is created. |
@@ -149,7 +163,7 @@ Verification errors and unavailability, ticket and request expiry, server email-
 
 ### Registered email endings
 
-The shared boolean validator delegates to a reason-bearing validator for field feedback. On blur and Review, unregistered endings such as .con and .gomm show “Check the email domain ending for a typo.” beside the email field, with red treatment, repeatable shake, and first-invalid-field focus. The server enforces the same rule before provider calls. Registered endings include .com, .gov, .org, .edu, .co, .dev, and supported Punycode endings. This checks suffix registration, not mailbox ownership or spam classification. Send still performs the existing DNS mail-routing check.
+The shared boolean validator delegates to a reason-bearing validator for field feedback. On blur and Next, unregistered endings such as .con and .gomm show “Check the email domain ending for a typo.” beside the email field, with red treatment, repeatable shake, and first-invalid-field focus. The server enforces the same rule before provider calls. Registered endings include .com, .gov, .org, .edu, .co, .dev, and supported Punycode endings. This checks suffix registration, not mailbox ownership or spam classification. Send still performs the existing DNS mail-routing check.
 
 The complete checked-in snapshot contains 1,438 entries from [IANA](https://data.iana.org/TLD/tlds-alpha-by-domain.txt), version 2026091200. Update explicitly with `npm run update:contact-tlds`, review the generated source/version diff, and run the contact validation tests. The updater accepts only the fixed HTTPS source, rejects redirects, limits the download to 128 KiB and ten seconds, and rejects malformed, incomplete, duplicated, or unsorted entries before replacing the snapshot. Builds, tests, and browsers never fetch IANA; no new endpoint or browser DNS lookup exists.
 
@@ -173,7 +187,7 @@ Deadline expiry prevents the handler from starting a later stage, but cannot pro
 
 All contact providers share `transport.ts`. It uses `redirect: "manual"` and rejects every 300–399 response, cancelling its body without following Location. Workers rejects `redirect: "error"` before sending the request; that mode previously made a passed widget appear to lose verification when the server attempted Siteverify. Manual mode preserves credentials at the original fixed destination while retaining response-size limits, deadlines, late-response cleanup, and provider-specific bounded retries. See [Cloudflare Request guidance](https://developers.cloudflare.com/workers/runtime-apis/request/).
 
-The body must be a plain object with exactly these two keys:
+The upfront Turnstile exchange accepts a plain object with exactly these two keys:
 
 | Field | Requirement |
 | --- | --- |
@@ -192,6 +206,23 @@ Each Siteverify attempt has a 5-second deadline beginning before the request and
 A ticket is issued only when the provider response is successful, parses as JSON, contains `success: true`, contains action exactly `portfolio_contact`, reports a hostname in the exact configured allowlist, and returns `cdata` exactly matching the submitted UUID. An invalid or duplicate challenge, or a successful response with an action, hostname, or custom-data mismatch, returns `400 verification_failed`. Exhausted transient failures and provider integration faults return `503 verification_unavailable`. The repository does not inspect `challenge_ts`.
 
 Cloudflare documents Turnstile tokens as single-use, valid for five minutes, and limited to 2,048 characters. See [Turnstile server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+
+#### Email code operations
+
+The same endpoint accepts two additional strict JSON shapes. Both require the Turnstile ticket and its matching submission UUID.
+
+| Operation | Required fields besides `operation` | Result |
+| --- | --- | --- |
+| `send_email_code` | `submissionId`, `email` | Checks mail routing and a separate D1 send budget, then emails a single-use code. |
+| `verify_email_code` | `submissionId`, `email`, `code` (a string of eight ASCII digits) | Checks expiry, destination, remaining attempts, and the keyed code digest. Success consumes the code and sets an HttpOnly mailbox-proof cookie. |
+
+Codes expire after ten minutes. Three wrong guesses exhaust a challenge. A successful check consumes it even when confirmation requests arrive concurrently. An admitted resend for the same draft replaces the previous challenge and invalidates any earlier proof for that draft. If a response is lost, the visitor can request a fresh code after the cooldown.
+
+Code issuance has a separate D1 budget. Each normalized address may receive one send per minute and five per rolling 24 hours. Each canonical IP may trigger ten sends per hour, and each environment allows 100 per rolling 24 hours. The atomic reservation precedes the mail-provider call and remains counted if that call fails or its outcome is uncertain. A rejected send returns `429 rate_limited` with `Retry-After`. The quota key folds case across the address. Proof binding preserves the mailbox local part, including case and tags, and folds case only in the domain.
+
+Successful confirmation issues a random 256-bit proof in `__Host-portfolio_contact_email_proof`, with `Path=/`, `Secure`, `HttpOnly`, `SameSite=Strict`, and a two-hour lifetime. D1 stores its keyed digest bound to the submission UUID and mailbox. Refreshing the Turnstile ticket preserves an existing valid mailbox proof. Final delivery clears both browser cookies. The same verified draft and locked payload can retry an uncertain provider outcome using the original delivery idempotency keys.
+
+The verification email uses the visitor receipt’s layout, includes a plain-text version and tells an unintended recipient they can ignore it. The server returns only the result of the operation. Names, phone numbers, messages, and acknowledgment fields are first transmitted on final submission.
 
 ### `POST /api/contact`
 
@@ -294,6 +325,8 @@ Any network failure, timeout, redirect, or non-success provider response becomes
 | Invalid Turnstile challenge or action, hostname, or custom-data mismatch | `400` | `verification_failed` |
 | Exhausted transient Turnstile failure or provider integration fault | `503` | `verification_unavailable` |
 | Missing, invalid, expired, or mismatched ticket | `401` | `verification_required` |
+| Incorrect, expired, already used, or exhausted code | `400` | `invalid_email_code` |
+| Missing or mismatched mailbox proof on delivery | `401` | `email_verification_required` |
 | Unroutable or null-MX email domain | `422` | `invalid_email` |
 | Email, IP, or environment rolling quota exhausted | `429` | `rate_limited`, with `Retry-After` |
 | DNS lookup unavailable or indeterminate | `503` | `email_validation_unavailable` |
@@ -332,13 +365,13 @@ Pull-request builds receive neither deployment site key. Production and preview 
 | Variable | Storage | Required by |
 | --- | --- | --- |
 | `TURNSTILE_SECRET_KEY` | Encrypted Cloudflare secret | Verification and ticket validation for delivery |
-| `RESEND_API_KEY` | Encrypted Cloudflare secret | Delivery only |
+| `RESEND_API_KEY` | Encrypted Cloudflare secret | Verification email and final delivery |
 | `CONTACT_RECIPIENT_EMAIL` | Encrypted Cloudflare secret | Delivery only |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | Reviewed Wrangler variable | Verification only |
 | `CONTACT_ALLOWED_ORIGINS` | Reviewed Wrangler variable | Both endpoints |
-| `CONTACT_FROM_EMAIL` | Reviewed Wrangler variable | Delivery only |
-| `CONTACT_REPLY_TO_EMAIL` | Reviewed Wrangler variable | Delivery only |
-| `CONTACT_RATE_LIMIT_DB` | Environment-specific D1 binding | Delivery quota and retry identity only |
+| `CONTACT_FROM_EMAIL` | Reviewed Wrangler variable | Verification email and final delivery |
+| `CONTACT_REPLY_TO_EMAIL` | Reviewed Wrangler variable | Verification email and final delivery |
+| `CONTACT_RATE_LIMIT_DB` | Environment-specific D1 binding | Email challenges, code-send limits, delivery quota, and retry identity |
 
 `/api/contact/verify` can issue a ticket when delivery configuration is unavailable because it requires only the Turnstile secret, valid hostname allowlist, and valid origin allowlist. `/api/contact` does not need the hostname allowlist after a ticket exists, but it still needs the Turnstile secret to verify the ticket signature.
 
@@ -360,6 +393,7 @@ For local testing, copy the placeholder-only example into the ignored local envi
 - one fresh server-side Turnstile validation per new logical message with exact action, hostname, and submission custom data;
 - one bounded same-operation retry for transient Siteverify failure;
 - signed, short-lived, submission-bound ticket;
+- a single-use mailbox code, bounded guesses and resends, and server-checked proof for the draft and address;
 - bounded mail-domain DNS validation;
 - atomic pseudonymous email, IP, and environment rolling D1 quotas with keyed retry-payload binding;
 - separate provider idempotency keys and locked same-payload retries;
@@ -383,7 +417,7 @@ Cloudflare documents custom JSON rate-limit block responses as a Pro-plan-or-hig
 
 ## Privacy, storage, and logging
 
-The browser holds the draft in memory. The signed cookie holds only the submission UUID and timing metadata. D1 stores the opaque submission UUID, keyed normalized-email and canonical-IP hashes, opaque keyed payload and delivery-configuration fingerprints, renderer version, and reservation and expiry times; it stores no raw contact fields or message. Expired rows stop counting at expiry and are removed during later reservation cleanup. Cloudflare processes request metadata and the verification token; Siteverify also receives the optional Cloudflare-provided IP value. DNS resolution processes the email domain. Resend and the receiving mail systems process the complete email messages and delivery metadata. The visitor confirmation does not repeat submitted contact details; the supplied address still routes it to the recipient.
+The browser holds the draft in memory. The Turnstile cookie holds only the signed submission UUID, version and timing metadata. A separate host-only cookie carries proof of email verification. Challenge records contain keyed digests, counters, identifiers and timestamps. D1 stores the opaque submission UUID, keyed normalized-email and canonical-IP hashes, opaque keyed payload and delivery-configuration fingerprints, renderer version, and reservation and expiry times; it stores no raw contact fields or message. Expired rows stop counting at expiry and are removed during later reservation cleanup. Cloudflare processes request metadata and the verification token; Siteverify also receives the optional Cloudflare-provided IP value. DNS resolution processes the email domain. Resend and the receiving mail systems process the complete email messages and delivery metadata. The visitor confirmation does not repeat submitted contact details; the supplied address still routes it to the recipient.
 
 There are no explicit `console` calls or request-body logging in the two Functions. This repository-level absence does not disable Cloudflare, Resend, or mailbox-provider logs and retention. Do not add raw IP, body, token, contact-field, provider-response, recipient, or credential logging. Coarse outcomes and non-sensitive timing are the maximum appropriate application telemetry if logging is added later.
 
@@ -393,7 +427,7 @@ The direct email link bypasses the two contact Functions, their ticket, and thei
 
 ## Verification coverage and limits
 
-The automated tests cover the visible upfront gate, three data-entry steps, two acknowledgments, 500-character boundary, expiry and error recovery, repeated-click blocking, exact client request bodies, standalone completion, subsequent new messages, notices and locked retries, field validation, Turnstile widget callbacks, handler order, body and schema rejection, origin and configuration failure, action, hostname and custom-data binding, bounded Siteverify retry, ticket signing and tamper checks, DNS outcomes, D1 reservation and concurrency behavior, sequential provider calls, email escaping, idempotent partial-failure retry, route allowlisting, and legal-page disclosures.
+The automated tests cover the visible upfront gate, five wizard steps, two acknowledgments, 500-character boundary, expiry and error recovery, repeated-click blocking, exact client request bodies, standalone completion, subsequent new messages, notices and locked retries, field validation, Turnstile widget callbacks, handler order, body and schema rejection, origin and configuration failure, action, hostname and custom-data binding, bounded Siteverify retry, ticket signing and tamper checks, DNS outcomes, D1 reservation and concurrency behavior, sequential provider calls, email escaping, idempotent partial-failure retry, route allowlisting, and legal-page disclosures.
 
 Deployment smoke testing performs unauthenticated `GET` requests to both Function paths and requires `405` JSON responses. On identity-only hosts it also requires `403` for empty POSTs with both the host’s own Origin and a spoofed canonical Origin. This proves that both routes are deployed and reject the wrong method. It does not prove live Turnstile validation, cookie acceptance, D1 migration state, DNS behavior, WAF state, Resend delivery, sender-domain verification, recipient correctness, or mailbox receipt.
 
@@ -403,11 +437,11 @@ Useful focused verification:
 
 ```powershell
 npx --no-install vitest run functions/api/contact/verify.test.ts functions/api/contact.test.ts src/app/contact/contact.test.tsx src/features/contact/components/contactRequest.test.ts src/features/contact/components/TurnstileWidget.test.tsx src/features/contact/components/contactFormValidation.test.ts
-npx --no-install vitest run scripts/contactTransport.integration.test.ts scripts/updateContactTlds.test.mjs src/features/contact/components/ContactNotifications.test.tsx
+npx --no-install vitest run scripts/contactTransport.integration.test.ts scripts/contactEmailVerification.workers.integration.test.ts scripts/updateContactTlds.test.mjs src/features/contact/components/ContactNotifications.test.tsx
 npm run docs:check
 ```
 
-For a release preview, complete the visible gate and inspect its success transition and Continue fallback, the three data-entry steps, two acknowledgments, the 500-character boundary, final Send state, responsive behavior, and accessibility states without selecting Send request. The gate may consume a Turnstile token, but this inspection must not call `/api/contact`, reserve a D1 quota slot, or send email. Complete end-to-end activation still requires a separately authorized controlled live test on each allowed hostname without printing tokens, contact bodies, recipient values, or provider responses.
+For a no-mail release preview, complete the visible gate, inspect its success transition and the first two steps, and stop before selecting Next on the email step. The fixture-backed browser tests cover the remaining steps. Complete end-to-end activation still requires a separately authorized controlled live test on each allowed hostname without printing tokens, contact bodies, recipient values, or provider responses.
 
 ## Change rules
 

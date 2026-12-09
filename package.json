@@ -71,7 +71,7 @@
     "agents:check": "node scripts/agentNavigation.mjs --check",
     "test:agents": "vitest run scripts/agentNavigation.test.mjs",
     "test:content-pipeline": "vitest run scripts/portfolioContentGeneration.test.ts",
-    "test:contact-functions": "vitest run functions/api/contact.test.ts functions/api/contact/verify.test.ts",
+    "test:contact-functions": "vitest run functions/api/contact.test.ts functions/api/contact/verify.test.ts scripts/contactEmailVerification.workers.integration.test.ts",
     "route:agent": "node scripts/routeAgentWork.mjs"
   },
   "dependencies": {

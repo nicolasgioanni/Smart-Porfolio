@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useReducedMotionPreference } from "@/components/motion/useReducedMotionPreference";
 
-type ContactStep = 1 | 2 | 3;
+type ContactStep = 1 | 2 | 3 | 4 | 5;
 type ContactView = "verification" | "form";
 
 type UseContactStepTransitionOptions = {

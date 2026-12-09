@@ -43,7 +43,7 @@ function createAnimation(): DeferredAnimation {
 }
 
 function Harness() {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [active, setActive] = useState(true);
   const { frameRef, transitionToStep } = useContactStepTransition({
     active,
