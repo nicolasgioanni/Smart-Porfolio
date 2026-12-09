@@ -6,12 +6,12 @@ import { siteRoutes } from "@/lib/routing/siteRoutes";
 import type { RouteHeaderContentSource } from "@/lib/content/routeHeaderContent";
 
 export const experienceSkeletonProfiles = [
-  { id: "cdao-some-kinda-engineer", badges: 1, metadataLines: 2, overviewRows: 0, resourceCount: 0, summaryLines: 1 },
-  { id: "us-treasury-ai-engineer", badges: 0, metadataLines: 2, overviewRows: 0, resourceCount: 1, summaryLines: 0 },
-  { id: "research-assistant-software-engineering", badges: 1, metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 },
-  { id: "teaching-assistant", badges: 1, metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 },
-  { id: "undergraduate-researcher-adversarial-ml", badges: 1, metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 },
-  { id: "research-assistant-ai-ml", badges: 1, metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 }
+  { id: "cdao-some-kinda-engineer", metadataLines: 2, overviewRows: 0, resourceCount: 0, summaryLines: 0 },
+  { id: "us-treasury-ai-engineer", metadataLines: 2, overviewRows: 0, resourceCount: 0, summaryLines: 0 },
+  { id: "research-assistant-software-engineering", metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 },
+  { id: "teaching-assistant", metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 },
+  { id: "undergraduate-researcher-adversarial-ml", metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 },
+  { id: "research-assistant-ai-ml", metadataLines: 2, overviewRows: 4, resourceCount: 0, summaryLines: 2 }
 ] as const;
 
 export function ExperiencePageSkeleton({ headerContent }: { headerContent?: RouteHeaderContentSource }) {
@@ -39,30 +39,27 @@ export function ExperiencePageSkeleton({ headerContent }: { headerContent?: Rout
                     <SkeletonBlock height={14} key={metadataIndex} width={metadataIndex === 0 ? "52%" : "38%"} />
                   ))}
                 </div>
-                {profile.badges > 0 ? (
-                  <div className="experience-skeleton__badges">
-                    {Array.from({ length: profile.badges }).map((_, badgeIndex) => (
-                      <SkeletonBlock height={26} key={badgeIndex} radius="999px" width={68} />
+              </div>
+            </div>
+            {profile.summaryLines > 0 || profile.overviewRows > 0 || profile.resourceCount > 0 ? (
+              <div className="experience-skeleton__body">
+                {profile.summaryLines > 0 ? <SkeletonText rows={profile.summaryLines} /> : null}
+                {profile.overviewRows > 0 ? (
+                  <div className="experience-skeleton__chapters">
+                    {Array.from({ length: profile.overviewRows }).map((_, chapterIndex) => (
+                      <SkeletonBlock height={72} key={chapterIndex} />
+                    ))}
+                  </div>
+                ) : null}
+                {profile.resourceCount > 0 ? (
+                  <div className="experience-skeleton__resources">
+                    {Array.from({ length: profile.resourceCount }).map((_, resourceIndex) => (
+                      <SkeletonBlock height={44} key={resourceIndex} radius="999px" width={132} />
                     ))}
                   </div>
                 ) : null}
               </div>
-            </div>
-            <div className="experience-skeleton__body">
-              {profile.summaryLines > 0 ? <SkeletonText rows={profile.summaryLines} /> : null}
-              <div className="experience-skeleton__chapters">
-                {Array.from({ length: profile.overviewRows }).map((_, chapterIndex) => (
-                  <SkeletonBlock height={72} key={chapterIndex} />
-                ))}
-              </div>
-              {profile.resourceCount > 0 ? (
-                <div className="experience-skeleton__resources">
-                  {Array.from({ length: profile.resourceCount }).map((_, resourceIndex) => (
-                    <SkeletonBlock height={44} key={resourceIndex} radius="999px" width={132} />
-                  ))}
-                </div>
-              ) : null}
-            </div>
+            ) : null}
           </article>
         ))}
       </div>

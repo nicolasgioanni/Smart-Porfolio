@@ -13,9 +13,7 @@ import { ExperienceDuration } from "@/features/experience/components/ExperienceD
 import { useDetailDisclosure } from "@/components/portfolio/shared/useDetailDisclosure";
 import type { DetailMode } from "@/lib/content/detailNarratives";
 import { getExperienceModeContent } from "@/features/experience/content/experienceNarratives";
-import { EXPERIENCE_DETAILS_UNAVAILABLE } from "@/features/experience/content/experienceNarratives";
 import { getLinkKind } from "@/lib/content/displayHelpers";
-import { isCurrentExperienceEndDate } from "@/lib/formatting/experienceDuration";
 import { formatProfileOverviewDateRange } from "@/lib/formatting/profileContent";
 import { routeHeaderContent } from "@/lib/content/routeHeaderContent";
 
@@ -43,14 +41,6 @@ function getOrganizationInitials(name: string): string {
     .map((word) => word[0])
     .join("")
     .toUpperCase();
-}
-
-function formatRoleType(value: string): string {
-  return value
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1).toLowerCase()}`)
-    .join(" ");
 }
 
 export function ExperienceShowcase({ items, motionEnabled = true, summary }: ExperienceShowcaseProps) {
@@ -87,8 +77,8 @@ export function ExperienceShowcase({ items, motionEnabled = true, summary }: Exp
             {items.map((item, itemIndex) => {
               const modeContent = getExperienceModeContent(item, mode);
               const dateLabel = formatProfileOverviewDateRange(item.startDate, item.endDate);
-              const current = isCurrentExperienceEndDate(item.endDate);
-              const detailsUnavailable = modeContent.summary === EXPERIENCE_DETAILS_UNAVAILABLE && modeContent.sections.length === 0;
+              const hasSummary = Boolean(modeContent.summary);
+              const hasBody = hasSummary || modeContent.sections.length > 0 || item.links.length > 0;
               const roleStyle = { "--experience-order": itemIndex } as CSSProperties;
 
               return (
@@ -137,48 +127,39 @@ export function ExperienceShowcase({ items, motionEnabled = true, summary }: Exp
                             </p>
                           ) : null}
                           {item.location ? <p className="experience-card__metadata-line">{item.location}</p> : null}
-                          {item.type || current ? (
-                            <div className="experience-card__badges">
-                              {item.type ? <span className="experience-card__badge">{formatRoleType(item.type)}</span> : null}
-                              {current ? (
-                                <span className="experience-card__badge experience-card__badge--current">
-                                  <span aria-hidden="true" className="experience-card__status-dot" />
-                                  Current
-                                </span>
-                              ) : null}
-                            </div>
-                          ) : null}
                         </div>
                       </div>
                     </header>
 
-                    <div className="experience-card__body" key={mode}>
-                      {!detailsUnavailable || item.links.length === 0 ? (
-                        <p className="experience-card__summary">{modeContent.summary}</p>
-                      ) : null}
-                      <DetailDisclosureList
-                        idPrefix="experience"
-                        itemId={item.id}
-                        mode={mode}
-                        onToggle={(sectionId) => toggle(item.id, sectionId)}
-                        openSectionId={openDetail?.itemId === item.id ? openDetail.sectionId : undefined}
-                        overlayEnabled={!usesNaturalFlow}
-                        sections={modeContent.sections}
-                      />
-                      {item.links.length > 0 ? (
-                        <div aria-label={`${item.title} resources`} className="experience-card__resources" role="group">
-                          {item.links.map((link) => (
-                            <GlassIconLink
-                              className="experience-card__resource"
-                              key={`${link.label}-${link.url}`}
-                              kind={getLinkKind(link)}
-                              label={link.label}
-                              url={link.url}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
+                    {hasBody ? (
+                      <div className="experience-card__body" key={mode}>
+                        {hasSummary ? (
+                          <p className="experience-card__summary">{modeContent.summary}</p>
+                        ) : null}
+                        <DetailDisclosureList
+                          idPrefix="experience"
+                          itemId={item.id}
+                          mode={mode}
+                          onToggle={(sectionId) => toggle(item.id, sectionId)}
+                          openSectionId={openDetail?.itemId === item.id ? openDetail.sectionId : undefined}
+                          overlayEnabled={!usesNaturalFlow}
+                          sections={modeContent.sections}
+                        />
+                        {item.links.length > 0 ? (
+                          <div aria-label={`${item.title} resources`} className="experience-card__resources" role="group">
+                            {item.links.map((link) => (
+                              <GlassIconLink
+                                className="experience-card__resource"
+                                key={`${link.label}-${link.url}`}
+                                kind={getLinkKind(link)}
+                                label={link.label}
+                                url={link.url}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </GlassSurface>
                 </div>
               );

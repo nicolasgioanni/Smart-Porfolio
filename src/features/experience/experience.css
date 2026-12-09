@@ -135,42 +135,11 @@
   overflow-wrap: anywhere;
 }
 
-.experience-card__badges,
 .experience-card__resources {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-}
-
-.experience-card__badges {
-  margin-top: var(--space-2);
-}
-
-.experience-card__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  min-height: 26px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-pill);
-  color: var(--color-muted);
-  background: var(--color-chip-surface);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-bold);
-}
-
-.experience-card__badge--current {
-  color: var(--color-success);
-}
-
-.experience-card__status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: currentColor;
-  box-shadow: 0 0 0 3px var(--color-success-surface);
 }
 
 .experience-card__body {
@@ -322,7 +291,6 @@
 .experience-skeleton__intro-control,
 .experience-skeleton__identity,
 .experience-skeleton__metadata,
-.experience-skeleton__badges,
 .experience-skeleton__body,
 .experience-skeleton__chapters,
 .experience-skeleton__resources {
@@ -367,7 +335,6 @@
   padding-top: var(--space-6);
 }
 
-.experience-skeleton__badges,
 .experience-skeleton__resources {
   grid-auto-flow: column;
   justify-content: start;

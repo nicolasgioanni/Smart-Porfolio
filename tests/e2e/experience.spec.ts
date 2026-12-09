@@ -28,6 +28,7 @@ import { readGeneratedPortfolioContent } from "./generatedContent";
 import { settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { selectThemeWithChooser } from "./themePreference";
 import { formatProfileOverviewDateRange } from "../../src/lib/formatting/profileContent";
+import { getExperienceModeContent } from "../../src/features/experience/content/experienceNarratives";
 import { selectExperienceDetailContent } from "../../src/features/experience/content/selectExperienceDetailContent";
 
 test.beforeEach(async ({ page }) => {
@@ -112,6 +113,11 @@ async function expectRenderedExperienceMetadata(page: Page) {
     await expect(card.locator(".experience-card__title")).toHaveText(item.title);
     await expect(card.locator(".experience-card__organization")).toHaveText(item.organization);
     await expect(metadata).toHaveCount(metadataCount);
+    await expect(card.locator(".experience-card__badges")).toHaveCount(0);
+    const overview = getExperienceModeContent(item, "overview");
+    if (!overview.summary && overview.sections.length === 0 && item.links.length === 0) {
+      await expect(card.locator(".experience-card__body")).toHaveCount(0);
+    }
 
     if (dateLabel) await expect(metadata.nth(0)).toContainText(dateLabel);
     if (item.location) await expect(metadata.nth(metadataCount - 1)).toHaveText(item.location);
@@ -602,7 +608,7 @@ test.describe("Experience showcase", () => {
       if (!cards) continue;
 
       await settleExperienceCardEntryMotion(cards);
-      // The current CDAO duration is intentionally client-enhanced; sample only after that bounded layout update.
+      // The current SIO duration is intentionally client-enhanced; sample only after that bounded layout update.
       await expect(cards.first().locator(".experience-duration")).not.toBeEmpty();
 
       const expandableIndexes = await getExpandableExperienceCardIndexes(cards);
