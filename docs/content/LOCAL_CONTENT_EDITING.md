@@ -199,7 +199,7 @@ For an immediate workbook release check, dispatch the repository workflow rather
 
 ### Experience workbook handoff
 
-Match existing Experience rows by `id`; update them in place and do not duplicate them. Apply these cells and preserve unrelated cells and ordering. `Empty` means clear the cell. If the supported legacy Experience header has no `links` column, leave that header intact; generation supplies empty links.
+Match existing Experience rows by `id`; update them in place and do not duplicate them. Before merging, migrate the SIO row’s `organization_logo` to the path below: the former CDAO asset has been removed. Apply these cells and preserve unrelated cells and ordering. `Empty` means clear the cell. If the supported legacy Experience header has no `links` column, leave that header intact; generation supplies empty links.
 
 | Worksheet row ID or key | Field | New value |
 | --- | --- | --- |
