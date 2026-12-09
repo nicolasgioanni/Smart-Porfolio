@@ -1,4 +1,7 @@
 import { expect, test } from "./browserTest";
+import { readGeneratedPortfolioContent } from "./generatedContent";
+import { reloadWithStoredTheme } from "./themePreference";
+import { selectExperienceDetailContent } from "../../src/features/experience/content/selectExperienceDetailContent";
 
 async function verifyContactRecovery(page: import("@playwright/test").Page) {
   await page.route("**/api/contact/verify", (route) => route.fulfill({
@@ -58,4 +61,49 @@ test("preserves critical navigation, theme, dialog, and contact recovery across 
   await expect(abstractTrigger).toBeFocused();
 
   await verifyContactRecovery(page);
+});
+
+test("renders the SIO emblem in the selected palette when the OS preference differs", async ({ page }) => {
+  const items = selectExperienceDetailContent(readGeneratedPortfolioContent());
+  const index = items.findIndex((item) => item.organizationLogo === "/images/organizations/sio_logo.svg");
+
+  await page.goto("/experience");
+  const cards = page.locator("article.experience-card");
+  await expect(cards).toHaveCount(items.length);
+  if (index < 0) {
+    await expect(cards.locator('img[src="/images/organizations/sio_logo.svg"]')).toHaveCount(0);
+    return;
+  }
+  const mark = cards.nth(index).locator(".experience-card__mark");
+  await expect(mark.locator('img[src="/images/organizations/sio_logo.svg"]')).toHaveCount(1);
+
+  for (const { scheme, theme, expected } of [
+    { scheme: "dark", theme: "light", expected: [32, 55, 90] },
+    { scheme: "light", theme: "navy", expected: [255, 255, 255] },
+    { scheme: "light", theme: "dark", expected: [255, 255, 255] }
+  ] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await reloadWithStoredTheme(page, theme);
+    await expect(mark).toBeVisible();
+    const screenshot = await mark.screenshot({ animations: "disabled", scale: "css" });
+    const inkShare = await page.evaluate(async ({ imageData, expectedColor }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${imageData}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Expected a 2D canvas context.");
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      let matching = 0;
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        if (expectedColor.every((channel, index) => Math.abs(pixels[offset + index] - channel) <= 10)) matching += 1;
+      }
+      return matching / (image.width * image.height);
+    }, { imageData: screenshot.toString("base64"), expectedColor: expected });
+
+    expect(inkShare, `${theme} emblem under ${scheme} OS preference`).toBeGreaterThan(0.08);
+  }
 });

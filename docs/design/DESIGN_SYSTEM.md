@@ -156,6 +156,8 @@ The Home profile shell is the only hero-scale surface. It includes:
 
 Current work, education, and research are generated from explicit content references with deterministic fallback selection. Organization and institution logos render beside text without an additional decorative frame. A missing mark leaves a text layout rather than inventing a logo.
 
+The SIO employer mark has explicit light and dark SVG views so Home and Experience can match the selected palette even when an embedded SVG does not inherit it from the page. The original image retains its authored URL and accessible text; a contained, transparent presentation layer selects the view without JavaScript.
+
 The compact Research panel uses structured byline and lab fields when present. In legacy summary mode it uses the documented summary fallback. Verified resources are links; unavailable resources remain clearly disabled and non-interactive.
 
 ## Portfolio cards

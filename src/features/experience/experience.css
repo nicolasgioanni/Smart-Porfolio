@@ -63,8 +63,10 @@
 }
 
 .experience-card__mark--image {
-  padding: 2px;
-  background: var(--color-surface-soft);
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .experience-card__logo {
@@ -72,6 +74,28 @@
   height: 100%;
   border-radius: inherit;
   object-fit: contain;
+}
+
+/* WebKit does not consistently pass the page's color-scheme to embedded SVGs.
+   Keep the authored img accessible while painting an explicit palette fragment. */
+@media screen {
+  @supports selector(:has(*)) {
+    :is(.experience-card__mark--image, .home-experience-group__mark--image,
+      .profile-overview__current-work .profile-overview__affiliation-mark):has(> img[src="/images/organizations/sio_logo.svg"]) {
+      background-image: url("/images/organizations/sio_logo.svg#dark");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: contain;
+
+      & > img {
+        opacity: 0;
+      }
+
+      [data-theme="light"] & {
+        background-image: url("/images/organizations/sio_logo.svg#light");
+      }
+    }
+  }
 }
 
 .experience-card__initials {
