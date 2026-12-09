@@ -58,7 +58,11 @@ async function setCue(video: Locator, currentTime: number) {
 }
 
 async function wakeTouchControls(player: Locator) {
-  await player.scrollIntoViewIfNeeded();
+  // The document uses smooth scrolling. Playwright can return from
+  // scrollIntoViewIfNeeded while WebKit is still moving the page, leaving a
+  // later mouse press and release over different settings rows. Centering
+  // instantly makes this setup complete before interacting with the player.
+  await player.evaluate((element) => element.scrollIntoView({ behavior: "instant", block: "center" }));
   if (await player.getAttribute("data-controls-visible") === "true") return;
   await player.evaluate((element) => {
     for (const type of ["pointerdown", "pointerup"] as const) {
@@ -255,6 +259,17 @@ test.describe("touch navigation", () => {
     await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).tap();
     await expect(page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" })).toBeVisible();
   });
+});
+
+test("@mobile-video opens the enlarged player with a mouse after an interrupted smooth scroll", async ({ page }) => {
+  await page.goto("/research");
+  await settleLayout(page);
+  const inline = inlinePlayer(page);
+  await inline.evaluate((element) => element.scrollIntoView({ behavior: "smooth", block: "center" }));
+  await wakeTouchControls(inline);
+  await inline.getByRole("button", { name: "Open video settings" }).click();
+  await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click();
+  await expect(page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" })).toBeVisible();
 });
 
 test("@mobile-video animates CytoCV popup captions through a nested native fullscreen fallback", async ({ page }) => {
