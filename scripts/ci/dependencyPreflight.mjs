@@ -1,7 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkedCandidate } from "./context.mjs";
@@ -24,18 +22,8 @@ export function runPreflightChecks(checks, { environment, projectRoot, execute =
   const cleanEnv = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "CI"].filter((key) => environment[key] !== undefined).map((key) => [key, environment[key]]));
   const options = { cwd: projectRoot, env: cleanEnv, stdio: ["ignore", "pipe", "pipe"], timeout: 120_000, maxBuffer: 8 * 1024 * 1024 };
   const vitest = (files, pattern, requiredNames) => {
-    const directory = mkdtempSync(path.join(tmpdir(), "portfolio-preflight-"));
-    const output = path.join(directory, "results.json");
-    let report;
-    try {
-      const args = ["node_modules/vitest/vitest.mjs", "run", ...files, ...(pattern ? ["-t", pattern] : []), "--reporter=json", "--outputFile", output];
-      execute(process.execPath, args, options);
-      const file = lstatSync(output);
-      if (!file.isFile() || file.size > options.maxBuffer) throw new Error("Invalid Vitest report.");
-      report = JSON.parse(readFileSync(output, "utf8"));
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    const args = ["node_modules/vitest/vitest.mjs", "run", ...files, ...(pattern ? ["-t", pattern] : [])];
+    const report = JSON.parse(execute(process.execPath, args, { ...options, env: { ...cleanEnv, PORTFOLIO_PREFLIGHT_REPORT: "json" } }).toString("utf8"));
     if (!Number.isSafeInteger(report.numPassedTests) || report.numPassedTests < 1 || report.numFailedTests !== 0 || !Array.isArray(report.testResults)) throw new Error("No passing tests or failed tests.");
     const passed = report.testResults.flatMap((suite) => suite.assertionResults ?? []).filter((result) => result.status === "passed").map((result) => result.fullName);
     if (requiredNames.some((name) => passed.filter((actual) => actual === name).length !== 1)) throw new Error("Required test missing.");
