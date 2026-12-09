@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/nicolasgioanni/Smart-Porfolio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nicolasgioanni/Smart-Porfolio/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/github/license/nicolasgioanni/Smart-Porfolio)](LICENSE)
-[![Node.js 22.13+](https://img.shields.io/badge/Node.js-%3E%3D22.13-339933?logo=nodedotjs&logoColor=white)](package.json)
+[![Node.js supported versions](https://img.shields.io/badge/Node.js-supported%20versions-339933?logo=nodedotjs&logoColor=white)](package.json)
 [![Cloudflare Pages](https://img.shields.io/badge/Deploy-Cloudflare_Pages-F38020?logo=cloudflare&logoColor=white)](https://nicolasmgioanni.dev)
 
 A spreadsheet-authored, static-first portfolio with typed content validation, a layered solid-surface interface, and integrity-checked Cloudflare deployment.
@@ -157,7 +157,7 @@ Primary navigation is assembled by [navigationItems.ts](src/components/navigatio
 ### 1. Install the prerequisites
 
 - Git
-- Node.js 22.13 or newer. `.nvmrc` selects Node 22, `package.json` declares the minimum version, and the setup helper enforces it.
+- Node.js ^22.22.2, ^24.15.0, or >=26.0.0. `.nvmrc` selects Node 22, `package.json` declares the supported range, and the setup helper enforces it.
 - npm, which is installed with Node.js.
 
 `package.json` declares the application and development dependencies, while `package-lock.json` pins the exact dependency tree used by `npm ci` and CI. These files are this project's equivalent of a dependency requirements file; do not add a separate `requirements.txt`.

@@ -24,9 +24,9 @@ Stop at the first failure and use the matching section below. `npm run verify` u
 
 ## Local setup
 
-### Node.js is missing or too old
+### Node.js is missing or unsupported
 
-The project requires Node.js 22.13 or newer. `.nvmrc` and CI select Node.js 22.
+The project requires Node.js ^22.22.2, ^24.15.0, or >=26.0.0. `.nvmrc` and CI select Node.js 22.
 
 Confirm:
 

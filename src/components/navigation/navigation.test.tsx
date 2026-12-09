@@ -265,7 +265,7 @@ describe("navigation helpers", () => {
     expect(navigation).toHaveAttribute("data-route-indicator-ready", "true");
     expect(indicator).toHaveAttribute("aria-hidden", "true");
     expect(indicator).toHaveAttribute("data-visible", "true");
-    expect(indicator?.style.transform).toBe("translate3d(308px, 5px, 0)");
+    expect(indicator?.style.transform).toBe("translate3d(308px, 5px, 0px)");
     expect(indicator?.style.width).toBe("100px");
     expect(indicator?.style.height).toBe("38px");
     expect(animate).not.toHaveBeenCalled();
@@ -403,7 +403,7 @@ describe("navigation helpers", () => {
     view.rerender(<MainNavigation items={headerNavigationItems} />);
 
     const indicator = view.container.querySelector<HTMLElement>(".active-route-indicator");
-    expect(indicator?.style.transform).toBe("translate3d(308px, 5px, 0)");
+    expect(indicator?.style.transform).toBe("translate3d(308px, 5px, 0px)");
     expect(animate).not.toHaveBeenCalled();
   });
 

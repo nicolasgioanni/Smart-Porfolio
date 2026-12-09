@@ -276,6 +276,7 @@ export function ResearchVideoPlayer({
   const suppressSettingsFocusRef = useRef(false);
   const programmaticPointerSettingsFocusRef = useRef(false);
   const settingsPointerIntentRef = useRef(false);
+  const settingsPointerDownRef = useRef(false);
   const suppressSoundFocusRef = useRef(false);
   const lastAudibleVolumeRef = useRef(1);
   const volumeDraggingRef = useRef(false);
@@ -739,6 +740,10 @@ export function ResearchVideoPlayer({
   }, [clearSoundDismissTimer, settingsOpen]);
 
   useEffect(() => {
+    function endSettingsPointerPress() {
+      settingsPointerDownRef.current = false;
+    }
+
     function dismissFromOutside(event: PointerEvent) {
       const player = playerRef.current;
       if (player?.contains(event.target as Node)) return;
@@ -760,7 +765,13 @@ export function ResearchVideoPlayer({
     }
 
     document.addEventListener("pointerdown", dismissFromOutside, true);
-    return () => document.removeEventListener("pointerdown", dismissFromOutside, true);
+    document.addEventListener("pointerup", endSettingsPointerPress);
+    document.addEventListener("pointercancel", endSettingsPointerPress);
+    return () => {
+      document.removeEventListener("pointerdown", dismissFromOutside, true);
+      document.removeEventListener("pointerup", endSettingsPointerPress);
+      document.removeEventListener("pointercancel", endSettingsPointerPress);
+    };
   }, [clearSoundDismissTimer, settingsOpen, volumeOpen]);
 
   function updateTimeline() {
@@ -962,6 +973,7 @@ export function ResearchVideoPlayer({
       resetPointerControlsIdleTimer();
     }
     if (event.target instanceof Element && event.target.closest(".research-video-player__settings")) {
+      settingsPointerDownRef.current = true;
       settingsPointerIntentRef.current = false;
       clearSoundDismissTimer();
       setSettingsPinned(true);
@@ -1024,7 +1036,9 @@ export function ResearchVideoPlayer({
       if (volumeOpen && volumePinned && !volumeOpenedByTouch && !volumeDraggingRef.current && !focusWithinSound) closeVolumeRange();
       if (keyboardFocus) return;
 
-      if (settingsOpen && settingsPinned && !focusWithinSettings) closeSettings();
+      // Touch browsers can blur the trigger with no related target before a
+      // pressed settings item receives its click. Keep it active until release.
+      if (settingsOpen && settingsPinned && !focusWithinSettings && !settingsPointerDownRef.current) closeSettings();
     });
   }
 

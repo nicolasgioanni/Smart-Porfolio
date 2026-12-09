@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -27,12 +28,19 @@ function section(source, start, end) {
 }
 
 describe("package and CI deployment automation", () => {
+  it("keeps brace expansion compatible with the archive tooling's glob matcher", () => {
+    const require = createRequire(import.meta.url);
+    const archiveRequire = createRequire(require.resolve("archiver-utils"));
+    const globRequire = createRequire(archiveRequire.resolve("glob"));
+    expect(globRequire("minimatch").braceExpand("{notes,solutions}.md")).toEqual(["notes.md", "solutions.md"]);
+  });
+
   it("pins local Wrangler and writes content-version metadata after both build modes", async () => {
     const packageJson = JSON.parse(await readFile(path.join(projectRoot, "package.json"), "utf8"));
     const nextConfigSource = await readFile(path.join(projectRoot, "next.config.mjs"), "utf8");
     const nvmVersion = (await readFile(path.join(projectRoot, ".nvmrc"), "utf8")).trim();
 
-    expect(packageJson.engines.node).toBe(">=22.13.0");
+    expect(packageJson.engines.node).toBe("^22.22.2 || ^24.15.0 || >=26.0.0");
     expect(nvmVersion).toBe("22");
     expect(packageJson.scripts.build).toBe("next build && node scripts/writeContentVersion.mjs");
     expect(packageJson.scripts["build:generated"]).toBe(
@@ -58,15 +66,15 @@ describe("package and CI deployment automation", () => {
     );
     expect(packageJson.dependencies.next).toBe("^16.4.6");
     expect(packageJson.devDependencies["@next/eslint-plugin-next"]).toBe("^16.4.6");
-    expect(packageJson.devDependencies["@testing-library/dom"]).toBe("10.4.1");
-    expect(packageJson.devDependencies.wrangler).toBe("4.160.1");
-    expect(packageJson.devDependencies.miniflare).toBe("5.20261110.1-beta");
+    expect(packageJson.devDependencies["@testing-library/dom"]).toBe("10.4.2");
+    expect(packageJson.devDependencies.wrangler).toBe("4.172.1");
+    expect(packageJson.devDependencies.miniflare).toBe("5.20261207.1");
     expect(packageJson.devDependencies.yaml).toBe("2.9.1");
     expect(packageJson.devDependencies["js-yaml"]).toBeUndefined();
     expect(packageJson.devDependencies["typescript-eslint"]).toBe("8.72.2");
-    expect(packageJson.devDependencies.vitest).toBe("4.1.12");
+    expect(packageJson.devDependencies.vitest).toBe("5.1.1");
     expect(packageJson.overrides.vite).toBe("8.2.4");
-    expect(packageJson.overrides["@typescript-eslint/typescript-estree"].minimatch).toBe("11.0.8");
+    expect(packageJson.overrides["@typescript-eslint/typescript-estree"].minimatch).toBe("11.0.12");
     expect(packageJson.devDependencies["@playwright/test"]).toMatch(/^\^1\./);
     expect(packageJson.scripts["test:footer"]).toBe(
       "vitest run src/components/layout/InteractiveBlobFooter.test.tsx src/components/layout/footerStyles.test.ts"
@@ -276,6 +284,11 @@ describe("package and CI deployment automation", () => {
     }
     expect(workflow.jobs.codeql.steps.find((step) => step.uses?.startsWith("github/codeql-action/init@")).with).toMatchObject({ "build-mode": "none", queries: "security-extended" });
     expect(workflow.jobs.codeql.steps.find((step) => step.uses?.startsWith("github/codeql-action/analyze@")).with.upload).toBe("never");
+    const codeqlInit = workflow.jobs.codeql.steps.filter((step) => step.uses?.startsWith("github/codeql-action/init@"));
+    const codeqlAnalyze = workflow.jobs.codeql.steps.filter((step) => step.uses?.startsWith("github/codeql-action/analyze@"));
+    expect(codeqlInit).toHaveLength(1);
+    expect(codeqlAnalyze).toHaveLength(1);
+    expect(codeqlInit[0].uses.split("@")[1]).toBe(codeqlAnalyze[0].uses.split("@")[1]);
     expect(workflow.jobs.heartbeat.if).toBe("github.event_name == 'schedule'");
     expect(workflow.jobs.heartbeat.steps.find((step) => step.uses?.startsWith("actions/checkout@")).with.ref).toBe("develop");
   });

@@ -8,7 +8,7 @@ import {
   createPackageState,
   ensureCommand,
   findProjectRoot,
-  getNodeMajorVersion,
+  isSupportedNodeVersion,
   hasDependencyInstall,
   isDependencyInstallCurrent,
   isGeneratedContentStale,
@@ -17,12 +17,6 @@ import {
   runCommand,
   writeSetupState
 } from "./lib/localAutomation.mjs";
-
-function getNodeMinorVersion(nodeVersion = process.versions.node) {
-  const minorText = nodeVersion.replace(/^v/, "").split(".")[1];
-  const minorVersion = Number(minorText);
-  return Number.isFinite(minorVersion) ? minorVersion : 0;
-}
 
 function canAdoptExistingInstall(projectRoot) {
   if (!hasDependencyInstall(projectRoot)) return false;
@@ -50,9 +44,8 @@ async function main() {
   console.log(`Node.js: ${nodeVersion}`);
   console.log(`npm: ${npmVersion}`);
 
-  const nodeMajorVersion = getNodeMajorVersion(nodeVersion);
-  if (nodeMajorVersion < 22 || (nodeMajorVersion === 22 && getNodeMinorVersion(nodeVersion) < 13)) {
-    throw new Error("Node.js 22.13 or newer is required. Install Node 22 LTS and reopen the terminal.");
+  if (!isSupportedNodeVersion(nodeVersion)) {
+    throw new Error("Node.js ^22.22.2, ^24.15.0, or >=26.0.0 is required. Install a supported version and reopen the terminal.");
   }
 
   const envCreated = await copyEnvExampleIfMissing(projectRoot);

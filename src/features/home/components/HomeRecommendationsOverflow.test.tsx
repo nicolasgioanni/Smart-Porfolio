@@ -139,9 +139,10 @@ function createRecommendations(): RecommendationItem[] {
 
 describe("Home recommendation overflow layout", () => {
   const resizeCallbacks: ResizeObserverCallback[] = [];
-  let actualHomeHeight = 250;
+  let actualHomeHeight = 249;
   let animationFrameId = 0;
   let responsiveMode: ReturnType<typeof installMatchMedia>;
+  let quoteStyle: HTMLStyleElement;
 
   function triggerResizeObservers() {
     act(() => {
@@ -152,10 +153,15 @@ describe("Home recommendation overflow layout", () => {
   }
 
   beforeEach(() => {
-    actualHomeHeight = 250;
+    actualHomeHeight = 249;
     animationFrameId = 0;
     resizeCallbacks.length = 0;
     responsiveMode = installMatchMedia();
+    // Match the production quote's 14px font and 1.55 line height; jsdom
+    // does not load the application stylesheet or perform layout.
+    quoteStyle = document.createElement("style");
+    quoteStyle.textContent = ".recommendation-expandable__quote { line-height: 21.7px; }";
+    document.head.append(quoteStyle);
 
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function getRect(this: HTMLElement) {
       if (this.classList.contains("home-recommendations")) return createRect(actualHomeHeight);
@@ -197,6 +203,7 @@ describe("Home recommendation overflow layout", () => {
   });
 
   afterEach(() => {
+    quoteStyle.remove();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -217,7 +224,7 @@ describe("Home recommendation overflow layout", () => {
 
     await waitFor(() => {
       expect(section).toHaveAttribute("data-recommendation-overflow-layout", "ready");
-      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("290px");
+      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("289px");
       expect(section?.style.getPropertyValue("--home-recommendations-overflow-reserve")).toBe("0px");
     });
 
@@ -225,17 +232,17 @@ describe("Home recommendation overflow layout", () => {
       name: /show more recommendation from alex manager/i
     });
     fireEvent.click(firstToggle);
-    actualHomeHeight = 410;
+    actualHomeHeight = 409;
     triggerResizeObservers();
 
     await waitFor(() => {
       expect(expanders.map((expander) => expander.dataset.expanded)).toEqual(["true", "false"]);
-      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("290px");
+      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("289px");
       expect(section?.style.getPropertyValue("--home-recommendations-overflow-reserve")).toBe("160px");
     });
 
     fireEvent.click(firstToggle);
-    actualHomeHeight = 250;
+    actualHomeHeight = 249;
     triggerResizeObservers();
 
     await waitFor(() => {
@@ -276,7 +283,7 @@ describe("Home recommendation overflow layout", () => {
         name: /show more recommendation from alex manager/i
       })
     );
-    actualHomeHeight = 410;
+    actualHomeHeight = 409;
     triggerResizeObservers();
 
     await waitFor(() => {
@@ -322,7 +329,7 @@ describe("Home recommendation overflow layout", () => {
 
     await waitFor(() => {
       expect(section).toHaveAttribute("data-recommendation-overflow-layout", "ready");
-      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("290px");
+      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("289px");
     });
 
     responsiveMode.setMobileMatch(true);
@@ -338,7 +345,7 @@ describe("Home recommendation overflow layout", () => {
 
     await waitFor(() => {
       expect(section).toHaveAttribute("data-recommendation-overflow-layout", "ready");
-      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("290px");
+      expect(section?.style.getPropertyValue("--home-recommendations-panel-height")).toBe("289px");
       expect(section?.style.getPropertyValue("--home-recommendations-overflow-reserve")).toBe("0px");
       expect(vi.mocked(window.requestAnimationFrame).mock.calls.length).toBeGreaterThan(
         scheduledFramesBeforeDesktopReturn

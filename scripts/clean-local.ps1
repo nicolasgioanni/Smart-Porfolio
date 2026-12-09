@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Write-Error "Node.js was not found. Install Node 22.13 or newer and try again."
+  Write-Error "Node.js was not found. Install Node ^22.22.2, ^24.15.0, or >=26.0.0 and try again."
 }
 
 $scriptPath = Join-Path $PSScriptRoot "clean-local.mjs"
