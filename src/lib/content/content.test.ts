@@ -1006,7 +1006,7 @@ describe("portfolio normalization", () => {
     expect(sioRole).toMatchObject({
       title: "Cybersecurity Engineer",
       organization: "DoW Super Intelligence Office (SIO)",
-      organizationLogo: "/images/organizations/sio_logo.webp",
+      organizationLogo: "/images/organizations/sio_logo.svg",
       organizationLogoAlt: "DoW Super Intelligence Office (SIO) emblem",
       location: "Washington, District of Columbia, United States",
       startDate: "2026-10",
@@ -1051,7 +1051,7 @@ describe("portfolio normalization", () => {
       dateLabel: "Oct 2026 – Present",
       location: "Washington, District of Columbia, United States",
       logo: {
-        src: "/images/organizations/sio_logo.webp",
+        src: "/images/organizations/sio_logo.svg",
         alt: "DoW Super Intelligence Office (SIO) emblem"
       }
     });
@@ -1100,7 +1100,7 @@ describe("portfolio normalization", () => {
       [
         "DoW Super Intelligence Office (SIO)",
         {
-          organizationLogo: "/images/organizations/sio_logo.webp",
+          organizationLogo: "/images/organizations/sio_logo.svg",
           organizationLogoAlt: "DoW Super Intelligence Office (SIO) emblem"
         }
       ]

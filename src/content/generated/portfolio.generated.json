@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "generatedAt": "2026-12-09T02:04:13.268Z",
-    "contentHash": "e3b3b85292e9ec5ca521fab8221cd0a7f83abaae0c6a537965315aec08f19833",
+    "generatedAt": "2026-12-09T02:05:28.055Z",
+    "contentHash": "6f4eb1feebcb1bde2dcfdeaee9a3bb7bbbff32ec3ba762f1aa1d4817a8ee477e",
     "sourceMode": "templates",
     "sources": {
       "profile": "template",
@@ -517,7 +517,7 @@
       "id": "cdao-some-kinda-engineer",
       "title": "Cybersecurity Engineer",
       "organization": "DoW Super Intelligence Office (SIO)",
-      "organizationLogo": "/images/organizations/sio_logo.webp",
+      "organizationLogo": "/images/organizations/sio_logo.svg",
       "organizationLogoAlt": "DoW Super Intelligence Office (SIO) emblem",
       "location": "Washington, District of Columbia, United States",
       "startDate": "2026-10",
