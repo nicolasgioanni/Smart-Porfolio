@@ -157,12 +157,23 @@ describe("email verification in workerd with local D1", () => {
     expect((await db.prepare("SELECT COUNT(*) AS count FROM contact_email_code_events").first())?.count).toBe(1);
   });
 
-  it("expires codes, exhausts five incorrect attempts, and consumes a successful code only once", async () => {
+  it("accepts the correct code after two incorrect guesses", async () => {
     const signed = await ticket();
     await send(signed);
     const code = await latestCode();
     const wrongCode = code === "00000000" ? "00000001" : "00000000";
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect((await post("/api/contact/verify", verifyBody(wrongCode), signed)).status).toBe(400);
+    }
+    expect((await post("/api/contact/verify", verifyBody(code), signed)).status).toBe(200);
+  });
+
+  it("expires codes, exhausts three incorrect attempts, and consumes a successful code only once", async () => {
+    const signed = await ticket();
+    await send(signed);
+    const code = await latestCode();
+    const wrongCode = code === "00000000" ? "00000001" : "00000000";
+    for (let attempt = 0; attempt < 3; attempt++) {
       const response = await post("/api/contact/verify", verifyBody(wrongCode), signed);
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ ok: false, error: "invalid_email_code" });
@@ -178,6 +189,17 @@ describe("email verification in workerd with local D1", () => {
     const finalCode = await latestCode();
     expect((await post("/api/contact/verify", verifyBody(finalCode), signed)).status).toBe(200);
     expect((await post("/api/contact/verify", verifyBody(finalCode), signed)).status).toBe(400);
+  });
+
+  it("atomically caps concurrent incorrect guesses at three", async () => {
+    const signed = await ticket();
+    await send(signed);
+    const code = await latestCode();
+    const wrongCode = code === "00000000" ? "00000001" : "00000000";
+    const responses = await Promise.all(Array.from({ length: 8 }, () => post("/api/contact/verify", verifyBody(wrongCode), signed)));
+    expect(responses.every((response) => response.status === 400)).toBe(true);
+    expect((await db.prepare("SELECT attempts FROM contact_email_challenges WHERE submission_id = ?").bind(id).first())?.attempts).toBe(3);
+    expect((await post("/api/contact/verify", verifyBody(code), signed)).status).toBe(400);
   });
 
   it("invalidates the previous code on resend and fails closed for expired or tampered proof", async () => {

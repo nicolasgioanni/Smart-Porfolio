@@ -216,7 +216,7 @@ The same endpoint accepts two additional strict JSON shapes. Both require the Tu
 | `send_email_code` | `submissionId`, `email` | Checks mail routing and a separate D1 send budget, then emails a single-use code. |
 | `verify_email_code` | `submissionId`, `email`, `code` (a string of eight ASCII digits) | Checks expiry, destination, remaining attempts, and the keyed code digest. Success consumes the code and sets an HttpOnly mailbox-proof cookie. |
 
-Codes expire after ten minutes. Five wrong guesses exhaust a challenge. A successful check consumes it even when confirmation requests arrive concurrently. An admitted resend for the same draft replaces the previous challenge and invalidates any earlier proof for that draft. If a response is lost, the visitor can request a fresh code after the cooldown.
+Codes expire after ten minutes. Three wrong guesses exhaust a challenge. A successful check consumes it even when confirmation requests arrive concurrently. An admitted resend for the same draft replaces the previous challenge and invalidates any earlier proof for that draft. If a response is lost, the visitor can request a fresh code after the cooldown.
 
 Code issuance has a separate D1 budget. Each normalized address may receive one send per minute and five per rolling 24 hours. Each canonical IP may trigger ten sends per hour, and each environment allows 100 per rolling 24 hours. The atomic reservation precedes the mail-provider call and remains counted if that call fails or its outcome is uncertain. A rejected send returns `429 rate_limited` with `Retry-After`. The quota key folds case across the address. Proof binding preserves the mailbox local part, including case and tags, and folds case only in the domain.
 

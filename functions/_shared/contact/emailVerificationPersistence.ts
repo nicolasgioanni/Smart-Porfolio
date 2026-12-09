@@ -23,7 +23,7 @@ export async function bounded<T>(work: () => Promise<T>, operationDeadline?: Dea
 
 const CODE_LIFETIME = 600;
 export const PROOF_LIFETIME = 7200;
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 3;
 const DAY = 86400;
 const HOUR = 3600;
 const EMAIL_LIMIT = 5;
