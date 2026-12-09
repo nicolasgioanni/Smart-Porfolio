@@ -85,9 +85,9 @@ describe("recommendation styles", () => {
         /\.recommendation-verification-link:hover \.recommendation-verification-link__text,\s*\.recommendation-verification-link:focus-visible \.recommendation-verification-link__text\s*\{[^}]*}/s
       )?.[0] ?? "";
 
-    expect(identityRule).toMatch(/flex-wrap:\s*wrap/);
+    expect(identityRule).not.toMatch(/flex-wrap:\s*wrap/);
     expect(identityRule).toMatch(/justify-content:\s*space-between/);
-    expect(nameRule).toMatch(/flex:\s*1 1 12rem/);
+    expect(nameRule).toMatch(/flex:\s*1 1 0/);
     expect(nameRule).toMatch(/min-width:\s*0/);
     expect(verificationRule).toMatch(/font-weight:\s*var\(--font-weight-regular\)/);
     expect(verificationRule).toMatch(/text-decoration:\s*none/);
