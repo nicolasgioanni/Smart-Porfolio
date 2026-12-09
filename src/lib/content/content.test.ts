@@ -984,11 +984,11 @@ describe("portfolio normalization", () => {
     );
   });
 
-  it("publishes CDAO as current work and preserves Treasury as the prior link-only role", () => {
+  it("publishes SIO as current work and preserves Treasury as the prior role", () => {
     const content = normalizePortfolioContent(readTemplateSheets(), metadata);
     const overview = createProfileOverviewContent(content);
     const homeContent = selectHomeContent(content);
-    const cdaoRole = content.experience.find((item) => item.id === "cdao-some-kinda-engineer");
+    const sioRole = content.experience.find((item) => item.id === "cdao-some-kinda-engineer");
     const treasuryRole = content.experience.find((item) => item.id === "us-treasury-ai-engineer");
     const priorResearchRole = content.experience.find(
       (item) => item.id === "research-assistant-software-engineering"
@@ -996,18 +996,18 @@ describe("portfolio normalization", () => {
     const cytocvResearch = content.research.find((item) => item.id === "cytocv-miller-lab");
 
     expect(content.profile).toMatchObject({
-      currentTitle: "Member of Technical Staff",
-      currentCompany: "DoW Chief Digital & Artificial Intelligence Office (CDAO)",
+      currentTitle: "Cybersecurity Engineer",
+      currentCompany: "DoW Super Intelligence Office (SIO)",
       currentExperienceId: "cdao-some-kinda-engineer",
       previousExperienceId: "us-treasury-ai-engineer",
       experienceSummary:
-        "My experience spans engineering with the DoW Chief Digital & Artificial Intelligence Office (CDAO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
+        "My experience spans engineering with the DoW Super Intelligence Office (SIO) and the U.S. Treasury, research software and machine learning at the University of Washington, and teaching core computer science courses."
     });
-    expect(cdaoRole).toMatchObject({
-      title: "Member of Technical Staff",
-      organization: "DoW Chief Digital & Artificial Intelligence Office (CDAO)",
-      organizationLogo: "/images/organizations/cdao_logo.webp",
-      organizationLogoAlt: "DoW Chief Digital & Artificial Intelligence Office (CDAO) emblem",
+    expect(sioRole).toMatchObject({
+      title: "Cybersecurity Engineer",
+      organization: "DoW Super Intelligence Office (SIO)",
+      organizationLogo: "/images/organizations/sio_logo.webp",
+      organizationLogoAlt: "DoW Super Intelligence Office (SIO) emblem",
       location: "Washington, District of Columbia, United States",
       startDate: "2026-10",
       endDate: "Present",
@@ -1025,21 +1025,34 @@ describe("portfolio normalization", () => {
       endDate: "2026-10",
       homeOrder: 2,
       detailOrder: 2,
-      links: [{ label: "Tech.Treasury.Gov", url: "https://tech.treasury.gov" }]
+      links: []
     });
-    expect(treasuryRole?.homeSummary).toBeUndefined();
-    expect(homeContent.experience[0]?.id).toBe("cdao-some-kinda-engineer");
+    for (const role of [sioRole, treasuryRole]) {
+      expect(role?.homeSummary).toBeUndefined();
+      expect(role?.detailSummary).toBeUndefined();
+      expect(role?.bullets).toEqual([]);
+      expect(role?.skills).toEqual([]);
+      expect(role?.links).toEqual([]);
+    }
+    expect(homeContent.experience.map(({ id, title, location }) => ({ id, title, location }))).toEqual([
+      { id: "cdao-some-kinda-engineer", title: "Cybersecurity Engineer", location: "Washington, District of Columbia, United States" },
+      { id: "us-treasury-ai-engineer", title: "AI Engineer", location: "Washington, District of Columbia, United States" },
+      { id: "research-assistant-software-engineering", title: "Graduate Research Assistant", location: "Bothell, Washington, United States" },
+      { id: "teaching-assistant", title: "Teaching Assistant", location: "Seattle, Washington, United States" },
+      { id: "undergraduate-researcher-adversarial-ml", title: "Undergraduate Researcher", location: "Seattle, Washington, United States" },
+      { id: "research-assistant-ai-ml", title: "Research Assistant", location: "Bothell, Washington, United States" }
+    ]);
     expect(overview.currentWork).toMatchObject({
       id: "cdao-some-kinda-engineer",
-      title: "Member of Technical Staff",
-      organization: "DoW Chief Digital & Artificial Intelligence Office (CDAO)",
+      title: "Cybersecurity Engineer",
+      organization: "DoW Super Intelligence Office (SIO)",
       startDate: "2026-10",
       endDate: "Present",
       dateLabel: "Oct 2026 – Present",
       location: "Washington, District of Columbia, United States",
       logo: {
-        src: "/images/organizations/cdao_logo.webp",
-        alt: "DoW Chief Digital & Artificial Intelligence Office (CDAO) emblem"
+        src: "/images/organizations/sio_logo.webp",
+        alt: "DoW Super Intelligence Office (SIO) emblem"
       }
     });
     expect(overview.currentWork?.summary).toBeUndefined();
@@ -1060,8 +1073,8 @@ describe("portfolio normalization", () => {
         .map((item) => item.location)
     ).toEqual([
       "Bothell, Washington, United States",
-      "Bothell, Washington, United States",
-      "Bothell, Washington, United States",
+      "Seattle, Washington, United States",
+      "Seattle, Washington, United States",
       "Bothell, Washington, United States"
     ]);
   });
@@ -1085,10 +1098,10 @@ describe("portfolio normalization", () => {
         }
       ],
       [
-        "DoW Chief Digital & Artificial Intelligence Office (CDAO)",
+        "DoW Super Intelligence Office (SIO)",
         {
-          organizationLogo: "/images/organizations/cdao_logo.webp",
-          organizationLogoAlt: "DoW Chief Digital & Artificial Intelligence Office (CDAO) emblem"
+          organizationLogo: "/images/organizations/sio_logo.webp",
+          organizationLogoAlt: "DoW Super Intelligence Office (SIO) emblem"
         }
       ]
     ]);
