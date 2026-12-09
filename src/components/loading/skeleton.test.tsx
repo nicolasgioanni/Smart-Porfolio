@@ -127,20 +127,19 @@ describe("skeleton components", () => {
     expect(container.querySelector(".experience-skeleton__intro-control")).toBeInTheDocument();
     expect(container.querySelector(".experience-skeleton__intro-copy .route-header-skeleton__title")).toBeInTheDocument();
     expect(container.querySelectorAll(".experience-skeleton__card")).toHaveLength(6);
-    expect(container.querySelectorAll(".experience-skeleton__chapters")).toHaveLength(6);
+    expect(container.querySelectorAll(".experience-skeleton__chapters")).toHaveLength(4);
     expect(
       Array.from(container.querySelectorAll(".experience-skeleton__chapters")).map(
         (chapters) => chapters.querySelectorAll(":scope > .skeleton-block").length
       )
-    ).toEqual([0, 0, 4, 4, 4, 4]);
+    ).toEqual([4, 4, 4, 4]);
     expect(experienceSkeletonProfiles.map((profile) => profile.overviewRows)).toEqual([0, 0, 4, 4, 4, 4]);
     expect(experienceSkeletonProfiles.map((profile) => profile.metadataLines)).toEqual([2, 2, 2, 2, 2, 2]);
-    expect(experienceSkeletonProfiles.map((profile) => profile.summaryLines)).toEqual([1, 0, 2, 2, 2, 2]);
-    expect(experienceSkeletonProfiles.map((profile) => profile.resourceCount)).toEqual([0, 1, 0, 0, 0, 0]);
-    expect(container.querySelectorAll(".experience-skeleton__resources > .skeleton-block")).toHaveLength(1);
-    expect(container.querySelector<HTMLElement>(".experience-skeleton__resources > .skeleton-block")).toHaveStyle({
-      height: "44px"
-    });
+    expect(experienceSkeletonProfiles.map((profile) => profile.summaryLines)).toEqual([0, 0, 2, 2, 2, 2]);
+    expect(experienceSkeletonProfiles.map((profile) => profile.resourceCount)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(container.querySelectorAll(".experience-skeleton__body")).toHaveLength(4);
+    expect(container.querySelector(".experience-skeleton__badges")).not.toBeInTheDocument();
+    expect(container.querySelector(".experience-skeleton__resources")).not.toBeInTheDocument();
     expect(container.querySelector(".skeleton-page__header")).not.toBeInTheDocument();
   });
 

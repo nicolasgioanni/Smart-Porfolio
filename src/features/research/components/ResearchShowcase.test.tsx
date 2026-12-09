@@ -62,6 +62,12 @@ const researchItems: ResearchItem[] = [
 ];
 
 describe("ResearchShowcase", () => {
+  it("retains the Research fallback independently of Experience identity-only cards", () => {
+    const item = { ...researchItems[0]!, id: "unknown-research", homeSummary: undefined, detailSummary: undefined, bullets: [], skills: [] };
+    expect(getResearchModeContent(item, "overview").summary).toBe("Details not yet available.");
+    expect(getResearchModeContent(item, "technical").summary).toBe("Details not yet available.");
+  });
+
   it("renders a concise research introduction and alternating visual project rows", () => {
     const { container } = render(<ResearchShowcase items={researchItems} motionEnabled={false} />);
     const intro = screen

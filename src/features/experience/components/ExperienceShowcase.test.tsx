@@ -6,7 +6,7 @@ import { ExperienceShowcase } from "@/features/experience/components/ExperienceS
 
 const cytocvExperience: ExperienceItem = {
   id: "research-assistant-software-engineering",
-  title: "Research Assistant (Software Engineering)",
+  title: "Graduate Research Assistant",
   organization: "UW Bothell School of STEM",
   organizationLogo: "/images/organizations/uwb_stem_logo.png",
   organizationLogoAlt: "UW Bothell School of STEM logo",
@@ -34,17 +34,17 @@ const treasuryExperience: ExperienceItem = {
   endDate: "2026-10",
   bullets: [],
   skills: [],
-  links: [{ label: "Tech.Treasury.Gov", url: "https://tech.treasury.gov" }],
+  links: [],
   featured: true,
   showOnHome: true
 };
 
 const cdaoExperience: ExperienceItem = {
   id: "cdao-some-kinda-engineer",
-  title: "Member of Technical Staff",
-  organization: "DoW Chief Digital & Artificial Intelligence Office (CDAO)",
-  organizationLogo: "/images/organizations/cdao_logo.webp",
-  organizationLogoAlt: "DoW Chief Digital & Artificial Intelligence Office (CDAO) emblem",
+  title: "Cybersecurity Engineer",
+  organization: "DoW Super Intelligence Office (SIO)",
+  organizationLogo: "/images/organizations/sio_logo.svg",
+  organizationLogoAlt: "DoW Super Intelligence Office (SIO) emblem",
   location: "Washington, District of Columbia, United States",
   startDate: "2026-10",
   endDate: "Present",
@@ -78,7 +78,7 @@ describe("ExperienceShowcase", () => {
     expect(within(modeGroup).getByRole("button", { name: "Technical" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("Showing overview details.")).toHaveClass("visually-hidden");
     expect(screen.getByText("Showing overview details.")).toHaveAttribute("aria-live", "polite");
-    expect(screen.getByRole("heading", { level: 2, name: "Research Assistant (Software Engineering)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Graduate Research Assistant" })).toBeInTheDocument();
     expect(screen.getByText("UW Bothell School of STEM")).toBeInTheDocument();
     expect(screen.getByText("Aug 2024 – Aug 2026")).toBeInTheDocument();
     const metadataLines = Array.from(container.querySelectorAll(".experience-card__metadata-line"));
@@ -88,7 +88,7 @@ describe("ExperienceShowcase", () => {
     ]);
     expect(screen.getByText("Bothell, Washington, United States")).toBeInTheDocument();
     expect(screen.getByText(/Built and deployed CytoCV/)).toBeInTheDocument();
-    expect(screen.getByText("Research")).toBeInTheDocument();
+    expect(container.querySelector(".experience-card__badges")).not.toBeInTheDocument();
     expect(container.querySelector(".experience-card__logo")).toHaveAttribute(
       "src",
       "/images/organizations/uwb_stem_logo.png"
@@ -213,18 +213,18 @@ describe("ExperienceShowcase", () => {
   });
 
   it("renders link-only roles without an unavailable-details placeholder", () => {
-    render(<ExperienceShowcase items={[treasuryExperience]} motionEnabled={false} summary={experienceSummary} />);
+    render(<ExperienceShowcase items={[{ ...treasuryExperience, links: [{ label: "Example resource", url: "https://example.com" }] }]} motionEnabled={false} summary={experienceSummary} />);
 
     const roleCard = screen.getByRole("heading", { level: 2, name: "AI Engineer" }).closest("article");
 
     expect(roleCard).not.toBeNull();
     expect(within(roleCard!).getByText("U.S. Department of the Treasury")).toBeInTheDocument();
     expect(within(roleCard!).getByText("Washington, District of Columbia, United States")).toBeInTheDocument();
-    expect(within(roleCard!).getByText("Tech.Treasury.Gov")).toBeInTheDocument();
-    const treasuryResource = within(roleCard!).getByRole("link", { name: "Tech.Treasury.Gov" });
+    expect(within(roleCard!).getByText("Example resource")).toBeInTheDocument();
+    const treasuryResource = within(roleCard!).getByRole("link", { name: "Example resource" });
     expect(treasuryResource).toHaveAttribute(
       "href",
-      "https://tech.treasury.gov"
+      "https://example.com"
     );
     expect(treasuryResource).toHaveAttribute("target", "_blank");
     expect(treasuryResource).toHaveAttribute("rel", "noopener noreferrer");
@@ -238,7 +238,7 @@ describe("ExperienceShowcase", () => {
     ]);
   });
 
-  it("shows the unavailable-details placeholder for roles without authored details or links", () => {
+  it("keeps roles without details or links identity-only in both modes", () => {
     const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, "visibilityState");
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-15T12:00:00"));
@@ -249,10 +249,13 @@ describe("ExperienceShowcase", () => {
         <ExperienceShowcase items={[cdaoExperience]} motionEnabled={false} summary={experienceSummary} />
       );
 
-      expect(screen.getByText("Details not yet available.")).toBeInTheDocument();
-      expect(screen.getByText("Current")).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Member of Technical Staff" })).toBeInTheDocument();
-      expect(container.querySelector(".experience-card__logo")).toHaveAttribute("src", "/images/organizations/cdao_logo.webp");
+      expect(screen.queryByText("Details not yet available.")).not.toBeInTheDocument();
+      expect(screen.queryByText("Current")).not.toBeInTheDocument();
+      expect(container.querySelector(".experience-card__body")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Technical" }));
+      expect(container.querySelector(".experience-card__body")).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Cybersecurity Engineer" })).toBeInTheDocument();
+      expect(container.querySelector(".experience-card__logo")).toHaveAttribute("src", "/images/organizations/sio_logo.svg");
       expect(screen.getByText("Oct 2026 – Present")).toBeInTheDocument();
       expect(screen.getByText("Washington, District of Columbia, United States")).toBeInTheDocument();
       expect(
@@ -277,6 +280,23 @@ describe("ExperienceShowcase", () => {
     }
   });
 
+  it("renders fallback summaries and sections without inventing a placeholder", () => {
+    const fallback = { ...treasuryExperience, id: "fallback", homeSummary: undefined, detailSummary: undefined, bullets: ["Delivered a result"], skills: ["TypeScript"] };
+    const { container } = render(<ExperienceShowcase items={[fallback]} motionEnabled={false} summary={experienceSummary} />);
+
+    expect(screen.getByRole("heading", { name: "Selected outcomes" })).toBeInTheDocument();
+    expect(container.querySelector(".experience-card__summary")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Technical" }));
+    expect(screen.getByRole("heading", { name: "Implementation and results" })).toBeInTheDocument();
+    expect(screen.queryByText("Details not yet available.")).not.toBeInTheDocument();
+  });
+
+  it("preserves an authored summary even when it resembles fallback copy", () => {
+    const authored = { ...treasuryExperience, id: "authored-summary", homeSummary: "Details not yet available." };
+    render(<ExperienceShowcase items={[authored]} motionEnabled={false} summary={experienceSummary} />);
+    expect(screen.getByText("Details not yet available.")).toBeInTheDocument();
+  });
+
   it("keeps current-role static HTML readable without a clock-dependent duration", () => {
     const markup = renderToStaticMarkup(
       <ExperienceShowcase items={[cdaoExperience]} motionEnabled={false} summary={experienceSummary} />
@@ -284,6 +304,8 @@ describe("ExperienceShowcase", () => {
 
     expect(markup).toContain("Oct 2026 – Present");
     expect(markup).not.toContain("1 mo");
+    expect(markup).not.toContain("Details not yet available.");
+    expect(markup).not.toContain("experience-card__body");
   });
 
   it("keeps the combined page heading and summary when there are no roles", () => {

@@ -1,5 +1,5 @@
 import type { ExperienceItem } from "@/content/types";
-import { DETAILS_UNAVAILABLE, type DetailMode, type DetailModeContent, type DetailNarrative, type DetailSection } from "@/lib/content/detailNarratives";
+import { type DetailMode, type DetailModeContent, type DetailNarrative, type DetailSection } from "@/lib/content/detailNarratives";
 import { getSummary } from "@/lib/content/displayHelpers";
 
 export type ExperienceDetailMode = DetailMode;
@@ -7,8 +7,6 @@ export type ExperienceDetailSection = DetailSection;
 export type ExperienceModeContent = DetailModeContent;
 
 type ExperienceNarrative = DetailNarrative;
-
-export const EXPERIENCE_DETAILS_UNAVAILABLE = DETAILS_UNAVAILABLE;
 
 const experienceNarratives: Record<string, ExperienceNarrative> = {
   "research-assistant-software-engineering": {
@@ -433,7 +431,7 @@ function createFallbackNarrative(item: ExperienceItem, mode: ExperienceDetailMod
   }
 
   return {
-    summary: summary ?? EXPERIENCE_DETAILS_UNAVAILABLE,
+    summary: summary ?? "",
     sections
   };
 }
