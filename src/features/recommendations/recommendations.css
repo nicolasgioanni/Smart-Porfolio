@@ -62,7 +62,6 @@
 
 .recommendation-card__identity-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
@@ -78,7 +77,7 @@
 }
 
 .recommendation-card__name {
-  flex: 1 1 12rem;
+  flex: 1 1 0;
   min-width: 0;
   color: var(--color-ink-strong);
   font-size: var(--font-size-card-title);
@@ -93,6 +92,8 @@
   align-items: center;
   gap: var(--space-1);
   min-height: 32px;
+  /* Center the touch target on the first heading line, even when the name wraps. */
+  translate: 0 calc(var(--font-size-card-title) * var(--line-height-heading) / 2 - 50%);
   margin-inline-start: auto;
   padding-inline: var(--space-1);
   border-radius: var(--radius-pill);
