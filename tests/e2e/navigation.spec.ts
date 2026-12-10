@@ -553,6 +553,26 @@ for (const width of mobileWidths) {
   });
 }
 
+test("keeps home skill button targets at least 44 pixels on touch screens", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/");
+  const homeSkills = selectHomeContent(readGeneratedPortfolioContent()).skillGroups.flatMap((group) => group.skills);
+  const interactiveSkills = homeSkills.filter((skill) => skill.proficiency?.trim() && skill.summary?.trim() && skill.whereUsed?.trim());
+  const buttons = page.locator(".skills-cloud button.skill-badge:visible");
+  await expect(buttons).toHaveCount(interactiveSkills.length);
+  const sizes = await buttons.evaluateAll((elements) => elements.map((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return { width, height };
+  }));
+  for (const size of sizes) {
+    expect(size.width).toBeGreaterThanOrEqual(44);
+    expect(size.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectNoDocumentOverflow(page);
+  await context.close();
+});
+
 test("opens the mobile theme chooser above the dock", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: viewportHeight });
   await openHome(page);
@@ -572,6 +592,89 @@ test("opens the mobile theme chooser above the dock", async ({ page }) => {
   expect(panelBox).not.toBeNull();
   expect(popoverBox?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(dockBox?.y ?? 0);
   expect((panelBox?.y ?? 0) + (panelBox?.height ?? 0)).toBeLessThanOrEqual((dockBox?.y ?? 0) + 2);
+});
+
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test(`keeps portaled theme options in sequential keyboard order (${reducedMotion})`, async ({ page, browserName }) => {
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const backTab = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/privacy");
+
+    const trigger = page.getByRole("button", { name: /choose color theme/i });
+    const group = page.getByRole("group", { name: "Color theme preference" });
+    const options = [
+      group.getByRole("button", { name: /^System, follows device setting/ }),
+      group.getByRole("button", { name: "Light", exact: true }),
+      group.getByRole("button", { name: "My mode", exact: true }),
+      group.getByRole("button", { name: "Dark", exact: true })
+    ];
+
+    // Start from the browser's natural tab order, including the skip link and dock.
+    for (let index = 0; index < 20 && !(await trigger.evaluate((element) => element === document.activeElement)); index += 1) {
+      await page.keyboard.press(tab);
+    }
+    await expect(trigger).toBeFocused();
+    for (const option of options) {
+      await page.keyboard.press(tab);
+      await expect(option).toBeFocused();
+    }
+    await page.keyboard.press(backTab);
+    await expect(options[2]!).toBeFocused();
+    await page.keyboard.press(tab);
+    await page.keyboard.press(tab);
+    if (reducedMotion === "no-preference") {
+      const pause = page.getByRole("button", { name: "Pause navigation motion" });
+      await expect(pause).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Resume navigation motion" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(pause).toBeFocused();
+      await page.keyboard.press(tab);
+    }
+    await expect(page.locator("main :is(a, button):visible").first()).toBeFocused();
+    await page.keyboard.press(backTab);
+    if (reducedMotion === "no-preference") {
+      await expect(page.getByRole("button", { name: "Pause navigation motion" })).toBeFocused();
+      await page.keyboard.press(backTab);
+    }
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press(backTab);
+    await expect(page.getByRole("link", { name: "Email", exact: true }).last()).toBeFocused();
+
+    // Moving backward from the first option returns to the trigger, not the portal's predecessor.
+    await trigger.focus();
+    await page.keyboard.press(tab);
+    await expect(options[0]!).toBeFocused();
+    await page.keyboard.press(backTab);
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+}
+
+test("keeps the desktop theme chooser in sequential keyboard order", async ({ page, browserName }) => {
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/privacy");
+  const trigger = page.getByRole("button", { name: /choose color theme/i });
+  for (let index = 0; index < 20 && !(await trigger.evaluate((element) => element === document.activeElement)); index += 1) {
+    await page.keyboard.press(tab);
+  }
+  await expect(trigger).toBeFocused();
+  const group = page.getByRole("group", { name: "Color theme preference" });
+  for (const option of [
+    group.getByRole("button", { name: /^System, follows device setting/ }),
+    group.getByRole("button", { name: "Light", exact: true }),
+    group.getByRole("button", { name: "My mode", exact: true }),
+    group.getByRole("button", { name: "Dark", exact: true })
+  ]) {
+    await page.keyboard.press(tab);
+    await expect(option).toBeFocused();
+  }
+  await page.keyboard.press(tab);
+  await expect(page.locator("main :is(a, button):visible").first()).toBeFocused();
 });
 
 test("follows the system color scheme until a visitor chooses an override", async ({ page }) => {

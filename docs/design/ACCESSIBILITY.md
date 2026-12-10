@@ -26,10 +26,10 @@ Desktop and mobile navigation are separate presentations of the same generated i
 - Both navigation landmarks have accessible labels.
 - The active route uses `aria-current="page"`.
 - The animated desktop indicator is decorative.
-- The mobile bottom dock exposes every route as a direct link with no disclosure or duplicated accessible copy.
+- The mobile bottom dock exposes every primary route as a direct link with no disclosure or duplicated accessible copy.
 - The route rail uses native horizontal scrolling, so touch, pointer, wheel, and keyboard users can reach hidden links in canonical order.
 - Native hard clipping marks horizontal overflow without changing link names, order, focusability, or semantics.
-- GitHub, LinkedIn, Email, and theme controls remain outside the scrolling rail so they stay available at every rail position.
+- GitHub, LinkedIn, Email, and theme controls follow the route links inside the scrolling rail. The optional Pause/Resume button stays beside the rail.
 - External HTTP destinations that open a new tab use `noopener noreferrer`.
 
 The Contact, Contact Terms, Privacy, Terms, and Security routes are intentionally available from the footer rather than primary navigation.
@@ -38,7 +38,7 @@ The Contact, Contact Terms, Privacy, Terms, and Security routes are intentionall
 
 The theme disclosure is a labelled button with `aria-expanded` and `aria-controls`. System, Light, My mode, and Dark preferences form a labelled group and expose selection with `aria-pressed`. System is a behavior rather than a fourth palette: it announces the effective Light or Dark result from the device preference, while the corresponding manual palette button remains unpressed. My mode retains the internal `navy` value so existing saved choices continue to work.
 
-Keyboard focus opens the disclosure. Escape closes it and restores focus to the trigger. Closed options use `tabIndex=-1`. Before hydration, a valid `portfolio-theme` override is applied first; without one, the device color preference selects Light or Dark. System changes continue to update the page until the visitor chooses a manual override.
+Keyboard focus opens the disclosure. Tab from the final choice continues to the next control in page order, including when the mobile menu is mounted at the end of the document. Shift+Tab from the first choice and Escape return focus to the trigger. Closed options use `tabIndex=-1`. Before hydration, a valid `portfolio-theme` override is applied first; without one, the device color preference selects Light or Dark. System changes continue to update the page until the visitor chooses a manual override.
 
 Theme changes must preserve readable text, visible focus, borders, disabled states, selection, and status colors. Formal contrast conformance is not asserted by an automated audit, so contrast remains a manual verification requirement.
 

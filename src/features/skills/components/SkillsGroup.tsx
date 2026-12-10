@@ -15,7 +15,7 @@ export function SkillsGroup({ compact = false, group, staticContent = false }: {
   return (
     <PortfolioCard
       as="section"
-      className={["skills-group", compact ? "skills-group--compact" : null].filter(Boolean).join(" ")}
+      className={["skills-group", compact ? "skills-group--compact" : null, staticContent ? "skills-group--static" : null].filter(Boolean).join(" ")}
       variant="summary"
     >
       <h3 className="skills-group__title">{formatCategory(group.category)}</h3>

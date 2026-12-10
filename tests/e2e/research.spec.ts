@@ -1572,6 +1572,39 @@ test.describe("Research showcase", () => {
     await expectDisclosureFocusToKeepRestingElevation(page, project!);
   });
 
+  test("enters mouse-opened video settings in keyboard tab order", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/research");
+    await settleLayout(page);
+    const player = page.locator('article.research-project[id="cytocv-miller-lab"]').getByTestId("research-video-player");
+    await wakeVideoControlsWithPointer(player);
+    const trigger = player.getByRole("button", { name: "Open video settings" });
+    const settings = player.getByTestId("video-settings");
+    await trigger.click();
+    await expect(settings).toHaveAttribute("data-open", "true");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("button", { name: /^Playback speed:/ })).toBeFocused();
+    const pip = settings.getByRole("button", { name: /picture in picture/i });
+    if (await pip.count()) {
+      await page.keyboard.press("Tab");
+      await expect(pip).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("button", { name: "Open enlarged player" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(player.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+    await expect(settings).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Shift+Tab");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(player.getByRole("button", { name: /captions/i })).toBeFocused();
+    await trigger.click();
+    await expect(settings).toHaveAttribute("data-open", "true");
+    await page.keyboard.press("Shift+Tab");
+    await expect(player.getByRole("button", { name: /captions/i })).toBeFocused();
+  });
+
   test("plays CytoCV with enhanced caption, seek, setting, fullscreen, and paused dialog handoff controls", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/research");

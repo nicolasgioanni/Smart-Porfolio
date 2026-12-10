@@ -97,3 +97,12 @@ img {
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; }
+
+/* Native static disclosures remain comfortable to activate on touch screens. */
+.static-narrative summary,
+.skills-group--static summary,
+.home-project-card__skills--static summary {
+  min-height: 44px;
+  padding-block: 11px;
+  cursor: pointer;
+}

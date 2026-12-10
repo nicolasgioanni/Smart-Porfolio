@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { selectHomeContent } from "../../src/features/home/content/selectHomeContent";
 import { selectProjectDetailContent } from "../../src/features/projects/content/selectProjectDetailContent";
 import { getProjectVisual } from "../../src/features/projects/selectors/projectVisualRegistry";
 import { selectExperienceDetailContent } from "../../src/features/experience/content/selectExperienceDetailContent";
 import { selectRecommendationDetailContent } from "../../src/features/recommendations/content/selectRecommendationContent";
+import type { DetailModeContent } from "../../src/lib/content/detailNarratives";
 import { getExperienceModeContent } from "../../src/features/experience/content/experienceNarratives";
 import { getResearchModeContent } from "../../src/features/research/content/researchNarratives";
 import { selectResearchDetailContent } from "../../src/features/research/content/selectResearchDetailContent";
@@ -71,6 +72,24 @@ async function expectStaticProjects(page: Page) {
   }
 }
 
+async function expectStaticNarrative(page: Page, depth: Locator, narrative: DetailModeContent) {
+  if (narrative.summary) await expect(depth.getByText(narrative.summary, { exact: true }).first()).toBeVisible();
+  for (const section of narrative.sections) {
+    const disclosure = depth.locator("details").filter({ has: page.getByText(section.title, { exact: true }) }).first();
+    const summary = disclosure.locator("summary");
+    await expect(summary).toBeVisible();
+    if (section.signal) await expect(summary).toContainText(section.signal);
+    if (section.lead) await expect(disclosure.getByText(section.lead, { exact: true })).toBeHidden();
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    if (section.lead) await expect(disclosure.getByText(section.lead, { exact: true })).toBeVisible();
+    for (const detail of section.details) await expect(disclosure.getByText(detail, { exact: true })).toBeVisible();
+    if (section.tools?.length) await expect(disclosure.getByText(`Tools: ${section.tools.join(", ")}`, { exact: true })).toBeVisible();
+    await page.keyboard.press("Enter");
+    if (section.lead) await expect(disclosure.getByText(section.lead, { exact: true })).toBeHidden();
+  }
+}
+
 async function expectStaticResearch(page: Page) {
   const research = selectResearchDetailContent(readGeneratedPortfolioContent());
   const cards = page.locator("main article.research-project:visible");
@@ -85,11 +104,6 @@ async function expectStaticResearch(page: Page) {
       const narrative = getResearchModeContent(item, mode);
       const depth = card.locator("section").filter({ has: page.getByRole("heading", { name: mode === "overview" ? "Overview" : "Technical", exact: true }) });
       if (narrative.summary) await expect(depth.getByText(narrative.summary, { exact: true }).first()).toBeVisible();
-      if (narrative.sections[0]?.details[0]) {
-        const disclosure = depth.locator("details").filter({ has: page.getByText(narrative.sections[0].title, { exact: true }) }).first();
-        await disclosure.locator("summary").click();
-        await expect(disclosure.getByText(narrative.sections[0].details[0], { exact: true })).toBeVisible();
-      }
     }
     const abstract = getResearchGraphicalAbstract(item);
     const video = getResearchVideo(item);
@@ -97,11 +111,10 @@ async function expectStaticResearch(page: Page) {
       const image = card.locator(".research-abstract__thumbnail");
       await expect(image).toBeVisible();
       await expect(image).toHaveAttribute("src", abstract.src);
-      await image.scrollIntoViewIfNeeded();
+      await image.evaluate((element) => element.scrollIntoView({ behavior: "instant", block: "center" }));
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
     }
-    // The visual renders a video only when an abstract can supply its poster.
-    if (abstract && video) {
+    if (video) {
       const player = card.locator("video.research-video-player__media");
       await expect(player).toBeVisible();
       await expect(player).toHaveAttribute("controls", "");
@@ -122,7 +135,7 @@ async function expectStaticResearch(page: Page) {
 
 test("serves every published static route without JavaScript", async ({ browser }) => {
   const content = readGeneratedPortfolioContent();
-  const context = await browser.newContext({ javaScriptEnabled: false, reducedMotion: "reduce" });
+  const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   try {
     for (const route of siteRoutePaths) {
@@ -180,17 +193,13 @@ test("serves every published static route without JavaScript", async ({ browser 
         await expect(navigation.getByRole("link").first()).toBeVisible();
       }
       if (route === siteRoutes.experience) {
-        for (const item of selectExperienceDetailContent(content)) {
-          const card = main.locator("article.experience-card").filter({ has: page.getByRole("heading", { name: item.title, exact: true }) });
+        for (const [index, item] of selectExperienceDetailContent(content).entries()) {
+          const card = main.locator("article.experience-card").nth(index);
+          await expect(card.getByRole("heading", { name: item.title, exact: true })).toBeVisible();
           for (const mode of ["overview", "technical"] as const) {
             const narrative = getExperienceModeContent(item, mode);
             const depth = card.locator("section").filter({ has: page.getByRole("heading", { name: mode === "overview" ? "Overview" : "Technical", exact: true }) });
             if (narrative.summary) await expect(depth.getByText(narrative.summary, { exact: true }).first()).toBeVisible();
-            if (narrative.sections[0]?.details[0]) {
-              const details = depth.locator("details").filter({ has: page.getByText(narrative.sections[0].title, { exact: true }) }).first();
-              await details.locator("summary").click();
-              await expect(details.getByText(narrative.sections[0].details[0], { exact: true })).toBeVisible();
-            }
           }
         }
       }
@@ -204,6 +213,108 @@ test("serves every published static route without JavaScript", async ({ browser 
       if (route === siteRoutes.projects) await expectStaticProjects(page);
       if (route === siteRoutes.research) await expectStaticResearch(page);
     }
+  } finally { await context.close(); }
+});
+
+for (const route of [siteRoutes.experience, siteRoutes.research]) {
+  test(`exposes every ${route} narrative section without JavaScript`, async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false, reducedMotion: "no-preference" });
+    const page = await context.newPage();
+    const content = readGeneratedPortfolioContent();
+    try {
+      await page.goto(route);
+      if (route === siteRoutes.experience) {
+        const items = selectExperienceDetailContent(content);
+        const cards = page.locator("main article.experience-card");
+        await expect(cards).toHaveCount(items.length);
+        for (const [index, item] of items.entries()) {
+          const card = cards.nth(index);
+          await expect(card.getByRole("heading", { name: item.title, exact: true })).toBeVisible();
+          for (const mode of ["overview", "technical"] as const) {
+            const depth = card.locator("section").filter({ has: page.getByRole("heading", { name: mode === "overview" ? "Overview" : "Technical", exact: true }) });
+            await expectStaticNarrative(page, depth, getExperienceModeContent(item, mode));
+          }
+        }
+      } else {
+        const items = selectResearchDetailContent(content);
+        const cards = page.locator("main article.research-project");
+        await expect(cards).toHaveCount(items.length);
+        for (const [index, item] of items.entries()) {
+          const card = cards.nth(index);
+          await expect(card.getByRole("heading", { name: getResearchDisplayTitle(item), exact: true })).toBeVisible();
+          for (const mode of ["overview", "technical"] as const) {
+            const depth = card.locator("section").filter({ has: page.getByRole("heading", { name: mode === "overview" ? "Overview" : "Technical", exact: true }) });
+            await expectStaticNarrative(page, depth, getResearchModeContent(item, mode));
+          }
+        }
+      }
+    } finally { await context.close(); }
+  });
+}
+
+test("keeps native disclosures usable on narrow screens", async ({ browser }) => {
+  for (const width of [320, 390]) {
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: 844 }, reducedMotion: "no-preference" });
+    const page = await context.newPage();
+    try {
+      for (const route of ["/", "/experience", "/research"]) {
+        await page.goto(route);
+        if (route === "/") {
+          const home = selectHomeContent(readGeneratedPortfolioContent());
+          const projectDetails = home.projects.flatMap((project) => project.homeSkills.slice(0, 3))
+            .filter((skill) => skill.summary?.trim() && skill.details?.trim()).length;
+          const skillDetails = home.skillGroups.flatMap((group) => group.skills)
+            .filter((skill) => skill.summary?.trim() && skill.proficiency?.trim() && skill.whereUsed?.trim()).length;
+          await expect(page.locator(".home-project-card__skills--static details")).toHaveCount(projectDetails);
+          await expect(page.locator(".skills-group--static details")).toHaveCount(skillDetails);
+        }
+        const disclosures = page.locator("main details");
+        const summaries = disclosures.locator("summary");
+        const geometry = await summaries.evaluateAll((elements) => elements.map((element) => {
+          const bounds = element.getBoundingClientRect();
+          return { text: element.textContent, width: bounds.width, height: bounds.height };
+        }));
+        for (const target of geometry) {
+          expect(target.width, `${route} ${target.text} visible`).toBeGreaterThan(0);
+          expect(target.height, `${route} ${target.text} target height`).toBeGreaterThanOrEqual(44);
+        }
+        const samples = route === "/"
+          ? [disclosures.first(), page.locator(".home-project-card__skills--static details").first(), page.locator(".skills-group--static details").first()]
+          : [disclosures.first(), disclosures.last()];
+        for (const disclosure of samples) {
+          if (!await disclosure.count()) continue;
+          const summary = disclosure.locator("summary").first();
+          await summary.focus();
+          await page.keyboard.press("Enter");
+          await expect(disclosure).toHaveAttribute("open", "");
+          const content = disclosure.locator("p, li").first();
+          if (await content.count()) await expect(content).toBeVisible();
+          expect(await disclosure.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+              const style = getComputedStyle(parent);
+              const parentBounds = parent.getBoundingClientRect();
+              if (["hidden", "clip"].includes(style.overflowY) && bounds.bottom > parentBounds.bottom + 1) return false;
+              if (["hidden", "clip"].includes(style.overflowX) && (bounds.left < parentBounds.left - 1 || bounds.right > parentBounds.right + 1)) return false;
+            }
+            return true;
+          }), `${route} ${await summary.innerText()} is not clipped`).toBe(true);
+          await page.keyboard.press("Enter");
+          await expect(disclosure).not.toHaveAttribute("open", "");
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    } finally { await context.close(); }
+  }
+});
+
+test("retains compact hydrated Home project cards on phones", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await page.goto("/");
+    await expect(page.locator(".home-project-card__skills--static:visible")).toHaveCount(0);
+    for (const skills of await page.locator(".home-project-card__skills").all()) await expect(skills).toBeHidden();
   } finally { await context.close(); }
 });
 

@@ -1175,10 +1175,14 @@ export function ResearchVideoPlayer({
     }
   }
 
+  function activeSettingsControls() {
+    const activeView = settingsPopoverRef.current?.querySelector('.research-video-player__settings-viewport > [data-open="true"]');
+    return activeView?.querySelectorAll<HTMLElement>("button:enabled, input:enabled");
+  }
+
   function handleSettingsTab(event: React.KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "Tab") return;
-    const activeView = event.currentTarget.querySelector('.research-video-player__settings-viewport > [data-open="true"]');
-    const controls = activeView?.querySelectorAll<HTMLElement>("button:enabled, input:enabled");
+    const controls = activeSettingsControls();
     if (!controls?.length) return;
     const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
     if (event.target !== boundary) return;
@@ -1198,6 +1202,13 @@ export function ResearchVideoPlayer({
     interactionRef.current = "keyboard";
     setKeyboardFocusWithin(true);
     showControls();
+    if (event.key === "Tab" && !event.shiftKey && settingsOpen && event.target === settingsButtonRef.current) {
+      const firstControl = activeSettingsControls()?.[0];
+      if (firstControl) {
+        event.preventDefault();
+        firstControl.focus();
+      }
+    }
     handleEscape(event);
   }
 

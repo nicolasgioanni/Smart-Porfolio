@@ -234,6 +234,21 @@ export function ThemeSwitcher({
       return;
     }
 
+    if (event.key === "Tab" && isPortaled && event.currentTarget === popoverRef.current) {
+      const options = popoverRef.current?.querySelectorAll<HTMLButtonElement>('button[tabindex="0"]');
+      if (event.shiftKey && event.target === options?.[0]) {
+        event.preventDefault();
+        triggerRef.current?.focus();
+        return;
+      }
+      if (!event.shiftKey && event.target === options?.[options.length - 1]) {
+        // Restore the browser's sequential focus starting point before its default Tab action.
+        triggerRef.current?.focus();
+        requestOpenChange(false);
+        return;
+      }
+    }
+
     if (event.key !== "Escape" || !openRef.current) return;
 
     event.preventDefault();
