@@ -1,6 +1,6 @@
 # Interaction usability audit
 
-This review covered shared buttons and links, keyboard focus, touch targets, input recovery, motion preferences and access to content before JavaScript loads. The comparison used the public site at the time of review and a local build based on `487b0e8`. Contact requests used fixtures.
+This review covered shared buttons and links, keyboard focus, touch targets, input recovery, motion preferences and access to content with JavaScript disabled. The comparison used the public site at the time of review and a local build based on `487b0e8`. Contact requests used fixtures.
 
 | Area | Finding | Change or retained behavior |
 | --- | --- | --- |
@@ -38,3 +38,9 @@ Before the fix, sequential Tab on the 320px Projects page reached 15 stops and c
 A separate Chromium audit exercised the eleven public routes at 320px with touch and 1280px with a fine pointer in each of the three palettes, for 66 rendered states. The automated accessibility scan reported no violations in those states, including on the earlier revision with the keyboard and static-content issues. Native Chromium browser zoom on a 1280px window produced 640px and 320px layout viewports at 200% and 400%. All eleven routes fit horizontally at both settings.
 
 The Contact timeout check held a simulated first send beyond the actual 30-second client deadline. Back and Enter code reopened verification with one send attempt. The accessibility and zoom results describe the exercised browser states. Physical iPhone Safari, spoken screen-reader output and live mail delivery were outside this review.
+
+### Remaining failure mode
+
+A visitor can enable JavaScript and still lose an application script to a network error or a filter. In a separate 390px Chromium test, the HTML and styles loaded while requests for Next.js application bundles failed. Projects showed its heading, preview and links. The five Architecture buttons were visible, but clicking the first left its label and view unchanged. The browser did not render the native disclosures inside `noscript`. Experience, Research and Recommendations also exposed enabled controls without their event handlers. Contact kept its direct email link.
+
+The remaining improvement is to ship an operable native control as the initial HTML and replace it after its interactive counterpart is ready. A regression for this case must keep JavaScript enabled and interrupt the application bundles. Disabling JavaScript exercises a different path.
