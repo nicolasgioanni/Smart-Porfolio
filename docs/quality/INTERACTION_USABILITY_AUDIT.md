@@ -37,6 +37,8 @@ Before the fix, sequential Tab on the 320px Projects page reached 15 stops and c
 
 A separate Chromium audit exercised the eleven public routes at 320px with touch and 1280px with a fine pointer in each of the three palettes, for 66 rendered states. The automated accessibility scan reported no violations in those states, including on the earlier revision with the keyboard and static-content issues. Native Chromium browser zoom on a 1280px window produced 640px and 320px layout viewports at 200% and 400%. All eleven routes fit horizontally at both settings.
 
+The hosted palette check also caught an opaque center play control in Research with glass effects enabled. The compiled stylesheet had combined translucent rules while leaving a higher-specificity opaque declaration. The center and toolbar controls now share their resting fill. The disabled-glass and forced-colors treatments retain their own overrides.
+
 The Contact timeout check held a simulated first send beyond the actual 30-second client deadline. Back and Enter code reopened verification with one send attempt. The accessibility and zoom results describe the exercised browser states. Physical iPhone Safari, spoken screen-reader output and live mail delivery were outside this review.
 
 ### Remaining failure mode

@@ -2177,9 +2177,21 @@ test.describe("Research showcase", () => {
         await expect(player.getByRole("button", { name: "Open video settings" })).toHaveCSS("color", /rgb\(/);
         const glassSurface = await player.evaluate((playerElement) => {
           const bar = playerElement.querySelector<HTMLElement>("[data-testid='research-video-bottom-controls']");
-          const control = playerElement.querySelector<HTMLElement>(".research-video-player__control");
+          const control = playerElement.querySelector<HTMLElement>(".research-video-player__center-control");
+          const toolbarControl = bar?.querySelector<HTMLElement>(".research-video-player__control");
           const icon = control?.querySelector<SVGElement>("svg");
-          if (!bar || !control || !icon) throw new Error("Missing a Research video glass surface.");
+          const shell = playerElement.closest<HTMLElement>(".site-shell");
+          if (!bar || !control || !toolbarControl || !icon || !shell) throw new Error("Missing a Research video glass surface.");
+
+          const originalGlassEffects = shell.dataset.glassEffects;
+          shell.dataset.glassEffects = "true";
+          const controlBackground = getComputedStyle(control, "::before").backgroundColor;
+          const toolbarBackground = getComputedStyle(toolbarControl, "::before").backgroundColor;
+          shell.dataset.glassEffects = "false";
+          const opaqueCenterBackground = getComputedStyle(control, "::before").backgroundColor;
+          const opaqueToolbarBackground = getComputedStyle(toolbarControl, "::before").backgroundColor;
+          if (originalGlassEffects === undefined) delete shell.dataset.glassEffects;
+          else shell.dataset.glassEffects = originalGlassEffects;
 
           return {
             barBackdrop: getComputedStyle(bar).backdropFilter,
@@ -2188,7 +2200,10 @@ test.describe("Research showcase", () => {
             barRadius: getComputedStyle(bar).borderTopLeftRadius,
             barShadow: getComputedStyle(bar).boxShadow,
             barColor: getComputedStyle(bar).color,
-            controlBackground: getComputedStyle(control, "::before").backgroundColor,
+            controlBackground,
+            toolbarBackground,
+            opaqueCenterBackground,
+            opaqueToolbarBackground,
             controlColor: getComputedStyle(control).color,
             iconColor: getComputedStyle(icon).color
           };
@@ -2199,6 +2214,9 @@ test.describe("Research showcase", () => {
         expect(glassSurface.barRadius).toBe("0px");
         expect(glassSurface.barShadow).toBe("none");
         expect(glassSurface.controlBackground).toMatch(/rgba\([^)]*,\s*0\.\d+\)|\/\s*0\.\d+\)/);
+        expect(glassSurface.toolbarBackground).toMatch(/rgba\([^)]*,\s*0\.\d+\)|\/\s*0\.\d+\)/);
+        expect(glassSurface.opaqueCenterBackground).toBe("rgb(6, 21, 34)");
+        expect(glassSurface.opaqueToolbarBackground).toBe("rgb(6, 21, 34)");
         expect(glassSurface.barColor).toMatch(/^rgb\(/);
         expect(glassSurface.controlColor).toMatch(/^rgb\(/);
         expect(glassSurface.iconColor).toMatch(/^rgb\(/);

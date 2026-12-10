@@ -662,7 +662,6 @@
 button.research-video-player__center-control::before {
   inset: 9px;
   border-color: var(--research-video-glass-border);
-  background: var(--research-video-glass-surface);
 }
 
 .research-video-player__center-control svg {
@@ -1129,9 +1128,6 @@ button.research-video-player__center-control::before {
     background: color-mix(in srgb, var(--research-video-glass-surface) 30%, transparent);
   }
 
-  button.research-video-player__center-control::before {
-    background: color-mix(in srgb, var(--research-video-glass-surface) 30%, transparent);
-  }
 }
 
 .research-video-player:fullscreen,
