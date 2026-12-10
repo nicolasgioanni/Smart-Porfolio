@@ -45,6 +45,7 @@ export function ResearchMediaDialog({
       dialogId={dialogId}
       frameClassName={["research-media-dialog__frame", frameClassName].filter(Boolean).join(" ")}
       initialFocusRef={closeButtonRef}
+      originateFromTrigger={kind === "abstract"}
       onAfterClose={onAfterClose}
       onRequestClose={onRequestClose}
       open={open}

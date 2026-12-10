@@ -1653,3 +1653,12 @@
     margin-bottom: var(--space-4);
   }
 }
+
+@media (pointer: coarse) {
+  .profile-overview__panel-action,
+  .profile-overview__research-link,
+  .home-section__header .section-header__action-button,
+  .home-research-card__actions .glass-button,
+  .home-project-card__actions .glass-button,
+  .home-project-card__skills .project-skill-showcase__trigger { min-height: 44px; }
+}

@@ -118,15 +118,15 @@ test.describe("public-route accessibility", () => {
     await completeContactVerification(page);
     await page.getByLabel("First name").fill("Avery");
     await page.getByLabel("Last name").fill("Nguyen");
-    await page.getByRole("button", { exact: true, name: "Next" }).press("Enter");
+    await page.getByRole("button", { exact: true, name: "Continue" }).press("Enter");
     await settleContactStepMotion(page);
     await page.getByLabel("Email address").fill("invalid");
-    await page.getByRole("button", { name: "Next", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Send verification code", exact: true }).press("Enter");
     await expect(page.getByText("Enter a valid email address", { exact: true })).toBeVisible();
     await settleContactStepMotion(page);
     await expectNoAxeViolations(page, "contact invalid details");
     await page.getByLabel("Email address").fill("avery@example.com");
-    await page.getByRole("button", { name: "Next", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Send verification code", exact: true }).press("Enter");
     await expect(page.getByRole("heading", { name: "Verify your email" })).toBeFocused();
     await settleContactStepMotion(page);
     await expectNoAxeViolations(page, "contact email verification");

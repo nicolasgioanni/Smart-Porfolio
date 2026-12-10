@@ -26,6 +26,7 @@ const initialConsents: Record<ConsentField, boolean> = {
 };
 
 const verificationAutoAdvanceDelayMs = 500;
+const emailCodeLifetimeMs = 10 * 60 * 1000;
 // These exceed the server's bounded work so a normal, permitted request is
 // not aborted by the browser while the Function is still completing it.
 const VERIFY_API_TIMEOUT_MS = 30_000;
@@ -65,6 +66,15 @@ function createSubmissionId(): string {
   }
 
   throw new Error("Secure random identifiers are unavailable in this browser.");
+}
+
+function emailStepActionLabel(sending: boolean, email: string, verifiedEmail: string, cooldown: boolean, outstandingEmail?: string): string {
+  if (sending) return "Sending code...";
+  const address = email.trim();
+  if (verifiedEmail && verifiedEmail === address) return "Continue";
+  if (outstandingEmail === address) return "Enter code";
+  if (cooldown) return "View verification status";
+  return "Send verification code";
 }
 
 function fieldId(field: ContactField): string {
@@ -222,7 +232,8 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
   const [emailCodeNotice, setEmailCodeNotice] = useState("");
   const [emailCodeStatus, setEmailCodeStatus] = useState<"idle" | "sending" | "verifying">("idle");
   const [verifiedEmail, setVerifiedEmail] = useState("");
-  const resendCooldown = useEmailCodeCooldown(view === "form" && step === 3);
+  const resendCooldown = useEmailCodeCooldown(view === "form" && (step === 2 || step === 3));
+  const [outstandingEmailCode, setOutstandingEmailCode] = useState<{ email: string; expiresAt: number }>();
   const emailRequestRef = useRef(0);
   const emailAbortControllerRef = useRef<AbortController | undefined>(undefined);
   const emailCodeStatusRef = useRef<"idle" | "sending" | "verifying">("idle");
@@ -285,6 +296,12 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       }
     };
   }, [notify]);
+
+  useEffect(() => {
+    if (!outstandingEmailCode) return;
+    const timeout = window.setTimeout(() => setOutstandingEmailCode(undefined), Math.max(0, outstandingEmailCode.expiresAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [outstandingEmailCode]);
 
   useEffect(() => {
     const location = `${view}:${step}`;
@@ -401,6 +418,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     if (reviewLockedRef.current) return;
     if (field === "email" && value !== draft.email) {
       emailRequestRef.current += 1;
+      setOutstandingEmailCode(undefined);
       emailAbortControllerRef.current?.abort();
       emailCodeStatusRef.current = "idle";
       setEmailCodeStatus("idle");
@@ -466,6 +484,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       document.getElementById("contact-email-code")?.focus();
       return;
     }
+    const requestStartedAt = Date.now();
     const requestId = ++emailRequestRef.current;
     setEmailCodeError("");
     setEmailPhase(operation === "send_email_code" ? "sending" : "verifying");
@@ -487,7 +506,10 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
         setEmailCodeError("That code is invalid or expired. Check it or request a new code.");
         document.getElementById("contact-email-code")?.focus();
       } else if (result?.error === "rate_limited") {
-        if (operation === "send_email_code") transitionToStep(3);
+        if (operation === "send_email_code") {
+          if (!outstandingEmailCode) setEmailCodeNotice("A new code could not be sent yet. If you already received a code, enter it below.");
+          transitionToStep(3);
+        }
         notify(`Too many verification requests. ${retryAfterCopy(response?.headers.get("Retry-After") ?? null)}`);
       } else if (result?.error === "invalid_email") {
         notify("We couldn’t confirm that this email address can receive messages. Check the address or email me directly.");
@@ -499,6 +521,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
         notify("We couldn’t accept these details. Check your email address and try again, or email me directly.");
       } else {
         if (operation === "send_email_code") {
+          setOutstandingEmailCode({ email, expiresAt: requestStartedAt + emailCodeLifetimeMs });
           transitionToStep(3);
           setEmailCodeNotice("We could not confirm whether the code was sent. If it arrives, enter it below, or request another code.");
         }
@@ -507,11 +530,13 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       return;
     }
     if (operation === "send_email_code") {
+      setOutstandingEmailCode({ email, expiresAt: requestStartedAt + emailCodeLifetimeMs });
       setVerifiedEmail("");
       setEmailCode("");
       transitionToStep(3);
       setEmailCodeNotice("A verification code was sent.");
     } else {
+      setOutstandingEmailCode(undefined);
       setVerifiedEmail(email);
       setEmailCode("");
       transitionToStep(reviewLockedRef.current ? 5 : 4);
@@ -529,6 +554,16 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     }
     if (verifiedEmail === draft.email.trim()) {
       transitionToStep(4);
+      return;
+    }
+    const challenge = outstandingEmailCode;
+    if (challenge?.email === draft.email.trim() && challenge.expiresAt > Date.now()) {
+      transitionToStep(3);
+      return;
+    }
+    setOutstandingEmailCode(undefined);
+    if (resendCooldown.isActive()) {
+      transitionToStep(3);
       return;
     }
     void requestEmailCode("send_email_code");
@@ -592,6 +627,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     setEmailCodeError("");
     setEmailCodeNotice("");
     resendCooldown.reset();
+    setOutstandingEmailCode(undefined);
     setSubmissionPhase("idle");
     setReviewLock(false);
     setRestartRequired(false);
@@ -632,6 +668,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
     setSubmissionId(nextSubmissionId);
     formStartedAtRef.current = 0;
     setSubmittedEmail("");
+    setOutstandingEmailCode(undefined);
     resendCooldown.reset();
     setVerifiedEmail("");
     setEmailCode("");
@@ -653,6 +690,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       "success"
     );
     setDraft(initialContactDraft);
+    setOutstandingEmailCode(undefined);
     resendCooldown.reset();
     setVerifiedEmail("");
     setEmailCode("");
@@ -850,6 +888,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
         <div className="contact-success">
           <header className="contact-step__heading">
             <p className="contact-step__counter">Request complete</p>
+            <svg aria-hidden="true" className="contact-success__check" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" /><path d="m14 24 7 7 13-14" /></svg>
             <h2 ref={successHeadingRef} tabIndex={-1}>Thanks for reaching out</h2>
             <p>Your request has been submitted. You can start a separate request whenever you are ready.</p>
           </header>
@@ -994,10 +1033,9 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
               <div className="contact-step__actions contact-step__actions--end">
                 <button
                   className="contact-action contact-action--primary glass-button glass-button--primary hover-base-1 hover-base-1--solid"
-                  onClick={goToDetailsStep}
-                  type="button"
+                  type="submit"
                 >
-                  Next
+                  Continue
                 </button>
               </div>
             </div>
@@ -1039,6 +1077,7 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
               <p className="contact-required-note">
                 <span aria-hidden="true">*</span> Required
               </p>
+              {resendCooldown.secondsRemaining > 0 ? <p>You can request another code in {resendCooldown.secondsRemaining} seconds.</p> : null}
               <div className="contact-step__actions">
                 <button
                   className="contact-action contact-action--secondary glass-button glass-button--secondary hover-base-1"
@@ -1051,10 +1090,9 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
                 <button
                   className="contact-action contact-action--primary glass-button glass-button--primary hover-base-1 hover-base-1--solid"
                   disabled={emailCodeStatus !== "idle"}
-                  onClick={goToEmailCodeStep}
-                  type="button"
+                  type="submit"
                 >
-                  {emailCodeStatus === "sending" ? "Sending code..." : "Next"}
+                  {emailStepActionLabel(emailCodeStatus === "sending", draft.email, verifiedEmail, resendCooldown.secondsRemaining > 0, outstandingEmailCode?.email)}
                 </button>
               </div>
             </div>

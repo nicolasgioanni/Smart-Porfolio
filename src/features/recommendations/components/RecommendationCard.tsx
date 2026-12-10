@@ -1,4 +1,5 @@
 import type { RecommendationItem } from "@/content/types";
+import { renderQuoteWithLink } from "@/features/recommendations/components/renderQuoteWithLink";
 import { GlassButton } from "@/components/glass/GlassButton";
 import { LinkIcon } from "@/components/icons/LinkIcon";
 import { ExpandableRecommendationText } from "@/features/recommendations/components/ExpandableRecommendationText";
@@ -13,6 +14,7 @@ type RecommendationCardProps = {
   item: RecommendationItem;
   onExpandedChange?: (expanded: boolean) => void;
   variant?: "summary" | "detail";
+  staticContent?: boolean;
 };
 
 function getRecommenderMeta(item: RecommendationItem): string {
@@ -24,6 +26,7 @@ export function RecommendationCard({
   expanded,
   item,
   onExpandedChange,
+  staticContent = false,
   variant = "detail"
 }: RecommendationCardProps) {
   const quote = item.fullQuote;
@@ -58,15 +61,19 @@ export function RecommendationCard({
         ) : null}
       </header>
 
-      <ExpandableRecommendationText
-        collapsedLineCount={collapsedLineCount}
-        expanded={expanded}
-        fullQuoteLink={item.fullQuoteLink}
-        id={item.id}
-        onExpandedChange={onExpandedChange}
-        quote={quote}
-        recommenderName={item.recommenderName}
-      />
+      {staticContent ? (
+        <blockquote>{renderQuoteWithLink(quote, item.fullQuoteLink)}</blockquote>
+      ) : (
+        <ExpandableRecommendationText
+          collapsedLineCount={collapsedLineCount}
+          expanded={expanded}
+          fullQuoteLink={item.fullQuoteLink}
+          id={item.id}
+          onExpandedChange={onExpandedChange}
+          quote={quote}
+          recommenderName={item.recommenderName}
+        />
+      )}
 
       {item.linkedinUrl || sourceUrl ? (
         <div className="card-links recommendation-card__links">

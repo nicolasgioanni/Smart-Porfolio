@@ -15,7 +15,7 @@ export function ProjectStaticVisual({ diagramAction, previewAction, projectId, p
   return (
     <div aria-label={`Project preview for ${projectTitle}`} className="project-visual-static">
       <div className="project-visual-static__preview">
-        <ProjectPreview action={previewAction} preview={visual.preview} />
+        <ProjectPreview action={previewAction} preview={visual.preview} projectTitle={projectTitle} />
       </div>
       <details className="project-visual-static__details">
         <summary>Architecture</summary>

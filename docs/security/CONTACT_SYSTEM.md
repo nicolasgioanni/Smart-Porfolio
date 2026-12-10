@@ -112,7 +112,7 @@ The verification well persists through loading, token confirmation, success, fai
 The progress UI uses steps `1` through `5`:
 
 1. Enter required first and last names.
-2. Enter an email address and optional phone number. Next requests an email code.
+2. Enter an email address and optional phone number. `Send verification code` requests a code; `Enter code` resumes an outstanding challenge for the same address, `View verification status` returns to the code screen during a rate-limit cooldown when no send was confirmed, and `Continue` advances when that address is already verified.
 3. Enter the eight digits from the verification email, displayed as `1234-5678`. Resend is available subject to server limits.
 4. Write a message of up to 500 characters.
 5. Review the request and accept both required acknowledgments.
@@ -120,6 +120,8 @@ The progress UI uses steps `1` through `5`:
 The first acknowledgment links to the [Contact & Communication Terms](../../src/app/contact-terms/page.tsx) and permits the inquiry-related email confirmation and replies, plus a manual call or text only when a phone number is supplied. The second covers the Terms, Privacy Notice, legitimate-inquiry confirmation, and prohibited-material restrictions. The message is limited to 500 characters. Send request remains disabled until both values are true.
 
 The implementation facts behind those terms are deliberately narrow: the visitor receipt is an automated Resend delivery, while any follow-up call or text is personally handled; the two booleans are validated per request, and no historical policy-version audit record is persisted. The notice reflects FTC guidance on [commercial-email compliance](https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) and [recognizing and reporting spam texts](https://consumer.ftc.gov/articles/how-recognize-and-report-spam-text-messages) without treating a generic inquiry as categorically exempt from communications law.
+
+Returning from code entry retains the outstanding challenge for the unchanged address, including after the resend cooldown, until its conservative ten-minute client deadline. An explicit resend requests a new code; changing the address, verification, or starting a new request clears the remembered challenge. A failed or uncertain send follows the response-specific recovery path, and the endpoint remains authoritative for code expiry, attempts, and rate limits. Name and contact-details fields submit on Enter; the message textarea keeps its normal newline behavior.
 
 Draft contact values live only in React state. The contact form does not read or write local storage or session storage. The hidden `website` field is a honeypot. A direct `mailto:` link remains available when the form or delivery service cannot be used.
 
@@ -129,7 +131,7 @@ Successful delivery replaces the wizard with a standalone completion view. Its <
 
 The browser validates and trims the visible fields, freezes the reviewed payload during delivery, and sends the final JSON to `/api/contact` only after `/api/contact/verify` succeeds. It does not send the Turnstile token to the delivery endpoint.
 
-After verification, each Next, Review, or Back action keeps exactly one data-entry step in the form. The incoming body fades and rises by 8 pixels while a bounded measured frame interpolates only the step-content height, carrying the normal-flow email fallback and card boundary. Temporary clipping is released after the transition, interruption, resize, document hiding, or unmount. The Turnstile gate remains outside this frame so its reserved verification geometry and provider lifecycle stay stable. Reduced-motion and unsupported-animation paths apply the new step immediately.
+After verification, each forward, Review, or Back action keeps exactly one data-entry step in the form. The incoming body fades and rises by 8 pixels while a bounded measured frame interpolates only the step-content height, carrying the normal-flow email fallback and card boundary. Temporary clipping is released after the transition, interruption, resize, document hiding, or unmount. The Turnstile gate remains outside this frame so its reserved verification geometry and provider lifecycle stay stable. Reduced-motion and unsupported-animation paths apply the new step immediately.
 
 The review Back button, repeat Send actions, and acknowledgment controls are locked while delivery is active. A pre-delivery correction or service result can unlock the form because no email-provider request was made. After a provider or delivery-network failure makes the outcome ambiguous or partial, the browser keeps the reviewed payload locked for safe retry. It preserves the original submission UUID, `startedAt` value, acknowledgments, and byte-equivalent JSON payload. This matches Resend's requirement that a repeated idempotency key use the same request payload.
 
@@ -143,7 +145,7 @@ Client behavior depends on the response:
 | Delivery returns `verification_required` before any ambiguous or partial delivery | Preserve the draft, return to the gate with the same UUID, and require fresh verification before another delivery attempt. |
 | Delivery returns `verification_required` after an ambiguous or partial delivery | Keep the reviewed payload locked and preserve the original UUID and `startedAt`. A fresh token refreshes only the ticket and returns to locked review without auto-delivery. A later explicit retry reuses the UUID so both Resend idempotency keys and the request body remain unchanged. |
 | Delivery returns `request_expired` after the two-hour draft limit | Keep the reviewed values visible but stop retrying the stale frozen body. An explicit fresh-request action creates a new UUID, requires a new gate, records a new start time, and rebuilds the payload only after verification. If an earlier attempt was ambiguous, warn that it may have partially delivered before the visitor chooses to start over. |
-| Code send is throttled or its outcome is uncertain | Keep code entry available in case a message already arrived. Rate limits include a retry interval. |
+| Code send is throttled or its outcome is uncertain | Keep code entry available in case a message already arrived. Rate limits include a retry interval that continues counting on the details step; returning to the code screen during that interval does not send again. |
 | Code is wrong, expired, or already used | Keep the code step open for another attempt or a fresh code. |
 | Delivery returns `email_verification_required` | Keep the reviewed request locked and ask for fresh inbox proof. Confirmation returns to review for an explicit retry. |
 | Delivery returns `invalid_email` | Return to the editable details step and show the red correction notice. No quota slot or email is created. |
@@ -163,7 +165,7 @@ Verification errors and unavailability, ticket and request expiry, server email-
 
 ### Registered email endings
 
-The shared boolean validator delegates to a reason-bearing validator for field feedback. On blur and Next, unregistered endings such as .con and .gomm show “Check the email domain ending for a typo.” beside the email field, with red treatment, repeatable shake, and first-invalid-field focus. The server enforces the same rule before provider calls. Registered endings include .com, .gov, .org, .edu, .co, .dev, and supported Punycode endings. This checks suffix registration, not mailbox ownership or spam classification. Send still performs the existing DNS mail-routing check.
+The shared boolean validator delegates to a reason-bearing validator for field feedback. On blur and submission, unregistered endings such as .con and .gomm show “Check the email domain ending for a typo.” beside the email field, with red treatment, repeatable shake, and first-invalid-field focus. The server enforces the same rule before provider calls. Registered endings include .com, .gov, .org, .edu, .co, .dev, and supported Punycode endings. This checks suffix registration, not mailbox ownership or spam classification. Send still performs the existing DNS mail-routing check.
 
 The complete checked-in snapshot contains 1,438 entries from [IANA](https://data.iana.org/TLD/tlds-alpha-by-domain.txt), version 2026091200. Update explicitly with `npm run update:contact-tlds`, review the generated source/version diff, and run the contact validation tests. The updater accepts only the fixed HTTPS source, rejects redirects, limits the download to 128 KiB and ten seconds, and rejects malformed, incomplete, duplicated, or unsorted entries before replacing the snapshot. Builds, tests, and browsers never fetch IANA; no new endpoint or browser DNS lookup exists.
 
@@ -441,7 +443,7 @@ npx --no-install vitest run scripts/contactTransport.integration.test.ts scripts
 npm run docs:check
 ```
 
-For a no-mail release preview, complete the visible gate, inspect its success transition and the first two steps, and stop before selecting Next on the email step. The fixture-backed browser tests cover the remaining steps. Complete end-to-end activation still requires a separately authorized controlled live test on each allowed hostname without printing tokens, contact bodies, recipient values, or provider responses.
+For a no-mail release preview, complete the visible gate, inspect its success transition and the first two steps, and stop before selecting `Send verification code` on the email step. The fixture-backed browser tests cover the remaining steps. Complete end-to-end activation still requires a separately authorized controlled live test on each allowed hostname without printing tokens, contact bodies, recipient values, or provider responses.
 
 ## Change rules
 

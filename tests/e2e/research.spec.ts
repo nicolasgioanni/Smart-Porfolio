@@ -286,6 +286,7 @@ async function expectCustomPlayerContained(player: Locator) {
       center: centerControl
         ? { x: centerControl.x + centerControl.width / 2, y: centerControl.y + centerControl.height / 2 }
         : null,
+      coarse: window.matchMedia("(any-pointer: coarse)").matches,
       player: { clientWidth: playerElement.clientWidth, scrollWidth: playerElement.scrollWidth },
       playerBox: { bottom: playerBox.bottom, left: playerBox.left, right: playerBox.right, top: playerBox.top },
       seek: seek ? { centerY: seek.y + seek.height / 2 } : null,
@@ -304,7 +305,8 @@ async function expectCustomPlayerContained(player: Locator) {
   expect(geometry.video.top).toBeGreaterThanOrEqual(geometry.playerBox.top - 1);
   expect(geometry.video.bottom).toBeLessThanOrEqual(geometry.playerBox.bottom + 1);
   expect(geometry.bottomBar?.height).toBeGreaterThanOrEqual(60);
-  expect(geometry.bottomBar?.height).toBeLessThanOrEqual(74);
+  // Touch uses two distinct 44px rows so the scrubber and transport never overlap.
+  expect(geometry.bottomBar?.height).toBeLessThanOrEqual(geometry.coarse ? 89 : 74);
   expect(geometry.bottomBar?.left).toBeGreaterThanOrEqual(geometry.playerBox.left - 1);
   expect(geometry.bottomBar?.right).toBeLessThanOrEqual(geometry.playerBox.right + 1);
   expect(Math.abs((geometry.seek?.centerY ?? 0) - (geometry.time?.centerY ?? 0))).toBeLessThanOrEqual(1);
@@ -1797,7 +1799,12 @@ test.describe("Research showcase", () => {
     await expect(settings).toHaveAttribute("role", "group");
     await expect(settings).toHaveAttribute("aria-label", "Video settings");
     await expect(settings).toHaveCSS("opacity", "1");
-    await speedRow.focus();
+    await expect(speedRow).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(expandButton).toBeFocused();
+    await expect(settings).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Space");
+    await expect(speedRow).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(settings).toHaveAttribute("data-view", "speeds");
     const focusedSpeedRange = settings.getByRole("slider", { name: "Playback speed" });
@@ -1817,8 +1824,23 @@ test.describe("Research showcase", () => {
     await player.hover();
     await expect(settings).toHaveCSS("opacity", "1");
     const expandFromSettings = settings.getByRole("button", { name: "Open enlarged player" });
-    await settings.evaluate((menu) => menu.scrollTo({ top: menu.scrollHeight }));
-    await expandFromSettings.focus();
+    await expect(speedRow).toBeFocused();
+    const pictureInPicture = settings.getByRole("button", { name: /picture in picture/i });
+    if (await pictureInPicture.count()) {
+      await page.keyboard.press("Tab");
+      await expect(pictureInPicture).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(expandFromSettings).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(player.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+    await expect(settings).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await expect(speedRow).toBeFocused();
+    if (await pictureInPicture.count()) await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(expandFromSettings).toBeFocused();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });
     const dialogRoot = page.getByTestId("research-media-dialog");
@@ -1937,6 +1959,7 @@ test.describe("Research showcase", () => {
       expect(centerBox!.x + centerBox!.width / 2).toBeCloseTo(playerBox!.x + playerBox!.width / 2, 0);
       expect(centerBox!.y + centerBox!.height / 2).toBeCloseTo(playerBox!.y + playerBox!.height / 2, 0);
       expect(centerBox!.y + centerBox!.height).toBeLessThanOrEqual(bottomBarBox!.y + 1);
+      expect(seekBox!.height).toBeGreaterThanOrEqual(44);
       expect(seekBox!.y + seekBox!.height).toBeLessThanOrEqual(firstActionBox!.y + 1);
       await player.getByRole("button", { name: "Mute video" }).tap();
       const volumeRange = player.getByTestId("video-volume-range");

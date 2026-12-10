@@ -1,9 +1,9 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotionPreference } from "@/components/motion/useReducedMotionPreference";
-import { SmartLink } from "@/components/navigation/SmartLink";
+import { renderQuoteWithLink } from "@/features/recommendations/components/renderQuoteWithLink";
 import type { PortfolioContentLink } from "@/content/types";
 import { splitFirstSentence } from "@/lib/content/conciseText";
 import { PHONE_HERO_QUERY, useMediaQuery } from "@/components/responsive/useMediaQuery";
@@ -67,27 +67,6 @@ function sanitizeDomId(value: string): string {
   return value.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "recommendation";
 }
 
-function renderQuoteWithLink(quote: string, link: PortfolioContentLink | undefined, start = 0, end = quote.length): ReactNode {
-  const visibleText = quote.slice(start, end);
-  if (!link?.label) return visibleText;
-
-  const linkStart = quote.indexOf(link.label);
-
-  const linkEnd = linkStart + link.label.length;
-  if (linkStart < 0 || linkStart !== quote.lastIndexOf(link.label) || linkEnd <= start || linkStart >= end) return visibleText;
-  const visibleLinkStart = Math.max(start, linkStart);
-  const visibleLinkEnd = Math.min(end, linkEnd);
-
-  return (
-    <>
-      {quote.slice(start, visibleLinkStart)}
-      <SmartLink className="recommendation-expandable__inline-link" href={link.url}>
-        {quote.slice(visibleLinkStart, visibleLinkEnd)}
-      </SmartLink>
-      {quote.slice(visibleLinkEnd, end)}
-    </>
-  );
-}
 
 export function ExpandableRecommendationText({
   collapsedLineCount,
@@ -192,7 +171,7 @@ export function ExpandableRecommendationText({
     if (!expanded) return;
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || !toggleRef.current?.closest(".recommendation-card")?.contains(document.activeElement)) return;
 
       event.preventDefault();
       event.stopPropagation();

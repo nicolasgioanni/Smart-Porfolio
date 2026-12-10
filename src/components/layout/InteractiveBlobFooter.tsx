@@ -93,6 +93,8 @@ function RouteScopedInteractiveBlobFooter({
   resourceLinks
 }: InteractiveBlobFooterProps) {
   const [expanded, setExpanded] = useState(false);
+  const [enhanced, setEnhanced] = useState(false);
+  useEffect(() => setEnhanced(true), []);
   const detailsId = useId();
   const detailsRef = useRef<HTMLDivElement | null>(null);
   const footerRef = useRef<HTMLElement>(null);
@@ -269,7 +271,7 @@ function RouteScopedInteractiveBlobFooter({
       <GlassBlob className="blob-footer__island" tone="footer">
         <div className="blob-footer__compact">
           <p className="blob-footer__copyright">{compactCopyright}</p>
-          <button
+          {enhanced && <button
             aria-controls={detailsId}
             aria-expanded={expanded}
             className="blob-footer__toggle hover-base-1 hover-base-1--compact"
@@ -278,7 +280,7 @@ function RouteScopedInteractiveBlobFooter({
             type="button"
           >
             {expanded ? "Collapse" : "Details"}
-          </button>
+          </button>}
         </div>
 
         <div

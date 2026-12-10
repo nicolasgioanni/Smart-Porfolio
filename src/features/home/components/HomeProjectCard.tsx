@@ -8,9 +8,10 @@ import { getProjectActions } from "@/features/projects/selectors/projectActions"
 
 type HomeProjectCardProps = {
   item: ProjectItem;
+  staticContent?: boolean;
 };
 
-export function HomeProjectCard({ item }: HomeProjectCardProps) {
+export function HomeProjectCard({ item, staticContent = false }: HomeProjectCardProps) {
   const summary = getSummary(item.homeSummary, item.detailSummary);
   const visibleSkills = item.homeSkills.slice(0, 3);
   const actions = getProjectActions(item.links);
@@ -26,7 +27,9 @@ export function HomeProjectCard({ item }: HomeProjectCardProps) {
 
       {visibleSkills.length > 0 ? (
         <div className="home-project-card__skills">
-          <ProjectSkillShowcase projectTitle={item.title} skills={visibleSkills} />
+          {staticContent ? visibleSkills.map((skill) => skill.summary?.trim() && skill.details?.trim() ? (
+            <details key={skill.name}><summary>{skill.name}</summary><p>{skill.summary}</p><p>{skill.details}</p></details>
+          ) : <span className="skill-badge" key={skill.name}>{skill.name}</span>) : <ProjectSkillShowcase projectTitle={item.title} skills={visibleSkills} />}
         </div>
       ) : null}
 

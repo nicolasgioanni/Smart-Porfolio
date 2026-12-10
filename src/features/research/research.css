@@ -1301,6 +1301,30 @@ button.research-video-player__center-control::before {
   }
 }
 
+/* Let the native range paint and center its slim track inside a finger-sized
+   input. Reserve the hit area in the timeline, clear of the action buttons. */
+@media (any-pointer: coarse) {
+  .research-video-player__timeline-row {
+    padding-top: 0;
+  }
+
+  /* The volume slider wraps to a third 44px row in a narrow player.
+     Leave enough clearance for the centered play button even when expanded. */
+  @container research-video-preview (max-width: 24rem) {
+    .research-video__viewport[data-enhanced="true"]:not(:fullscreen):not(:-webkit-full-screen) {
+      min-block-size: 344px;
+    }
+  }
+
+  .research-video-player__seek,
+  .site-shell[data-glass-effects="false"] .research-video-player__seek {
+    height: 44px;
+    border: 0;
+    background: transparent;
+    backdrop-filter: none;
+  }
+}
+
 @media (min-width: 621px) {
   .research-media-dialog {
     padding: max(32px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
@@ -2040,3 +2064,6 @@ button.research-video-player__center-control::before {
     height: 44px !important;
   }
 }
+
+.research-abstract:not([data-enhanced="true"]) .research-abstract__trigger,
+.research-abstract[data-enhanced="true"] .research-abstract__static { display: none; }

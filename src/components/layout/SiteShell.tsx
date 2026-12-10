@@ -14,8 +14,9 @@ export function SiteShell({ children, content, initialTheme }: SiteShellProps) {
 
   return (
     <div className="site-shell" data-glass-effects={content.siteSettings.enableGlassEffects ? "true" : "false"}>
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <SiteHeader content={content} initialTheme={initialTheme} />
-      <main className="site-main">{children}</main>
+      <main className="site-main" id="main-content" tabIndex={-1}>{children}</main>
       <SiteFooter content={content} />
     </div>
   );

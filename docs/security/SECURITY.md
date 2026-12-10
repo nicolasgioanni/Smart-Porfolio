@@ -112,7 +112,7 @@ Generated JSON is a build input. The exported artifact and its integrity metadat
 
 No other route invokes a Pages Function. The verification endpoint exchanges a validated Turnstile result for a signed ticket. It also issues and checks email codes. The delivery endpoint requires the contact payload, a valid ticket, and proof for the destination mailbox. See [Contact System](CONTACT_SYSTEM.md) for the complete sequence, schemas, status codes, and timing rules.
 
-After the upfront gate, Next on the contact-details step requests an eight-digit code. The verification handler checks the ticket, validates the email domain, and enforces send quotas before calling Resend. The server consumes a correct code once, limits wrong attempts, and checks mailbox proof independently on final submission. A successful check establishes that someone with the draft could read the code sent to that address. Shared and forwarded inboxes can also receive it.
+After the upfront gate, `Send verification code` on the contact-details step requests an eight-digit code. The verification handler checks the ticket, validates the email domain, and enforces send quotas before calling Resend. The server consumes a correct code once, limits wrong attempts, and checks mailbox proof independently on final submission. A successful check establishes that someone with the draft could read the code sent to that address. Shared and forwarded inboxes can also receive it.
 
 ### External providers
 

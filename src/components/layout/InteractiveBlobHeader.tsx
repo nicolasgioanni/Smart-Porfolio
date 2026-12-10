@@ -33,6 +33,8 @@ type InteractiveBlobHeaderProps = {
 
 export function InteractiveBlobHeader({ brand, initialTheme, navigationItems, primaryLinks }: InteractiveBlobHeaderProps) {
   const mobileUiMode = useMediaQuery(MOBILE_UI_QUERY);
+  const [enhanced, setEnhanced] = useState(false);
+  useEffect(() => setEnhanced(true), []);
   const [pointerNearHeader, setPointerNearHeaderState] = useState(false);
   const [profilePreviewOpen, setProfilePreviewOpen] = useState(false);
   const [scrollIntent, setScrollIntentState] = useState<HeaderScrollIntent>("expanded");
@@ -176,6 +178,7 @@ export function InteractiveBlobHeader({ brand, initialTheme, navigationItems, pr
       <header
         className={["blob-header", compactHeader ? "blob-header--compact" : null].filter(Boolean).join(" ")}
         data-header-state={compactHeader ? "compact" : "expanded"}
+        data-enhanced={enhanced ? "true" : "false"}
         onFocusCapture={expandHeaderFromFocus}
         onPointerEnter={revealHeaderFromPointer}
         onPointerLeave={compactHeaderWhenAway}
@@ -183,6 +186,7 @@ export function InteractiveBlobHeader({ brand, initialTheme, navigationItems, pr
         <div className="glass-blob glass-blob--nav blob-header__island">
           <div className="site-brand">
             {brand.markImageSrc ? (
+              <>
               <button
                 aria-label={`View ${profileImageAlt}`}
                 className={`${markClassName} hover-base-1 hover-base-1--compact hover-base-1--solid hover-base-1--no-wave`}
@@ -192,6 +196,8 @@ export function InteractiveBlobHeader({ brand, initialTheme, navigationItems, pr
               >
                 <img alt="" className="site-brand__mark-image" src={brand.markImageSrc} />
               </button>
+              {!enhanced && <img alt={profileImageAlt} className={`${markClassName} site-brand__static-image`} src={brand.markImageSrc} />}
+              </>
             ) : (
               <span className={markClassName} aria-hidden="true">
                 {brand.initial}

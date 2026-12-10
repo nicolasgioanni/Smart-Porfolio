@@ -74,6 +74,7 @@ This is an npm repository: `package.json`, `package-lock.json`, and `.nvmrc` are
 | [Testing](quality/TESTING.md) | Test layers, focused commands, Playwright navigation, recommendation, and footer coverage, the full quality gate, CI behavior, and test-extension guidance. |
 | [CircleCI validation](quality/CIRCLECI.md) | Change-aware PR testing, verification by the required GitHub check, and the production release boundary. |
 | [Engineering standards](development/ENGINEERING_STANDARDS.md) | Concise architecture, component, styling, test, and dependency rules. |
+| [Interaction usability audit](quality/INTERACTION_USABILITY_AUDIT.md) | Findings and visual evidence for keyboard focus, navigation motion, and Contact recovery. |
 | [Quality checklist](quality/QUALITY_CHECKLIST.md) | General pre-merge verification checklist. |
 | [Repository reachability audit](quality/UNUSED_CODE_AUDIT.md) | Evidence, retention decisions, and the removal standard for unused-code reviews. |
 | [Performance budget](quality/PERFORMANCE_BUDGET.md) | Runtime, JavaScript, asset, surface, motion, and build constraints. |

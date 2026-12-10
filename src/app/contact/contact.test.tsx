@@ -187,7 +187,7 @@ async function completeVerification(destination: "name" | "review" | "details" =
 function completeName(firstName = "Avery", lastName = "Nguyen") {
   fireEvent.change(screen.getByLabelText(/First name/i), { target: { value: firstName } });
   fireEvent.change(screen.getByLabelText(/Last name/i), { target: { value: lastName } });
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.getByRole("heading", { level: 2, name: "How can I reach you?" })).toBeInTheDocument();
 }
 
@@ -202,7 +202,7 @@ async function completeDetails({
 } = {}) {
   fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: email } });
   if (phone) fireEvent.change(screen.getByLabelText(/Phone number/i), { target: { value: phone } });
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
   expect(await screen.findByRole("heading", { name: "Verify your email" })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "1234-5678" } });
   fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
@@ -220,7 +220,7 @@ async function reachReview(details?: Parameters<typeof completeDetails>[0]) {
 }
 
 async function completeExistingEmailProof() {
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
   await screen.findByRole("heading", { name: "Verify your email" });
   fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
   fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
@@ -392,7 +392,7 @@ describe("contact route", () => {
 
     const firstName = screen.getByLabelText(/First name/i);
     const lastName = screen.getByLabelText(/Last name/i);
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText("Enter your first name")).toHaveAttribute("role", "alert");
     expect(screen.getByText("Enter your last name")).toHaveAttribute("role", "alert");
     expect(firstName).toHaveAttribute("aria-invalid", "true");
@@ -400,7 +400,7 @@ describe("contact route", () => {
 
     fireEvent.change(firstName, { target: { value: "Avery" } });
     fireEvent.change(lastName, { target: { value: "Nguyen" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("progressbar", { name: "Step 2 of 5" })).toHaveAttribute("aria-valuenow", "2");
 
     const email = screen.getByLabelText(/Email address/i);
@@ -414,7 +414,7 @@ describe("contact route", () => {
     expect(email).toHaveAttribute("aria-invalid", "true");
 
     fireEvent.change(email, { target: { value: "avery@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     await screen.findByRole("heading", { name: "Verify your email" });
     fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
@@ -839,7 +839,7 @@ describe("contact route", () => {
     const submissionId = await completeVerification();
     completeName();
     fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     await screen.findByRole("heading", { name: "Verify your email" });
     const code = screen.getByLabelText(/Verification code/i);
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
@@ -877,7 +877,7 @@ describe("contact route", () => {
     await completeVerification();
     completeName();
     fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByRole("heading", { name: "How can I reach you?" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Email address/i)).toHaveValue("avery@example.com");
@@ -897,7 +897,7 @@ describe("contact route", () => {
     await completeVerification();
     completeName();
     fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     await screen.findByRole("heading", { name: "Verify your email" });
     fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/No code was sent/i);
@@ -915,7 +915,7 @@ describe("contact route", () => {
     await completeVerification();
     completeName();
     fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     await screen.findByRole("heading", { name: "Verify your email" });
     expect(screen.getByText(/could not confirm whether the code was sent/i)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Verification code/i), { target: { value: "12345678" } });
@@ -938,7 +938,7 @@ describe("contact route", () => {
     completeName();
     fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
     vi.useFakeTimers();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     const resend = screen.getByRole("button", { name: "Resend code" });
     expect(resend).toBeDisabled();
@@ -954,6 +954,33 @@ describe("contact route", () => {
     expect(sendAttempts).toBe(2);
   });
 
+  it("shows the remaining first-send rate limit after Back without sending again", async () => {
+    let sends = 0;
+    installFetchMock({ verify: (_attempt, init) => {
+      const body = JSON.parse(String(init?.body)) as { operation?: string };
+      if (body.operation !== "send_email_code") return Response.json({ ok: true });
+      sends += 1;
+      return Response.json({ ok: false, error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
+    } });
+    render(<ContactPage />);
+    await completeVerification();
+    completeName();
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: "avery@example.com" } });
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByText(/A new code could not be sent yet/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await act(async () => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByText(/request another code in 40 seconds/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View verification status" }));
+    expect(screen.getByRole("heading", { name: "Verify your email" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resend code" })).toBeDisabled();
+    expect(screen.getByText(/request another code in 40 seconds/i)).toBeInTheDocument();
+    expect(sends).toBe(1);
+    expect(screen.getByLabelText(/Verification code/i)).toHaveValue("");
+  });
+
   it("ignores an obsolete code-send response after the address changes", async () => {
     const pending = deferred<Response>();
     let signal: AbortSignal | undefined;
@@ -967,7 +994,7 @@ describe("contact route", () => {
     completeName();
     const email = screen.getByLabelText(/Email address/i);
     fireEvent.change(email, { target: { value: "old@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
     fireEvent.change(email, { target: { value: "new@example.com" } });
     expect(signal?.aborted).toBe(true);
     await act(async () => pending.resolve(Response.json({ ok: true })));

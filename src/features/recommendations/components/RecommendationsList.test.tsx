@@ -234,6 +234,9 @@ describe("RecommendationsList expansion layout", () => {
     await waitFor(() => expect(slots[0]).toHaveAttribute("data-expanded", "true"));
 
     fireEvent.keyDown(document, { key: "Escape" });
+    expect(slots[0]).toHaveAttribute("data-expanded", "true");
+    firstToggle.focus();
+    fireEvent.keyDown(firstToggle, { key: "Escape" });
 
     await waitFor(() => {
       expect(slots[0]).toHaveAttribute("data-expanded", "false");

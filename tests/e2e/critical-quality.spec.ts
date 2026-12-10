@@ -12,12 +12,12 @@ async function verifyContactRecovery(page: import("@playwright/test").Page) {
   await expect(page.getByRole("heading", { level: 2, name: "Tell me your name" })).toBeFocused();
   await page.getByLabel("First name").fill("Avery");
   await page.getByLabel("Last name").fill("Nguyen");
-  await page.getByRole("button", { exact: true, name: "Next" }).press("Enter");
+  await page.getByRole("button", { exact: true, name: "Continue" }).press("Enter");
   await page.getByLabel("Email address").fill("invalid");
-  await page.getByRole("button", { name: "Next", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Send verification code", exact: true }).press("Enter");
   await expect(page.getByText("Enter a valid email address", { exact: true })).toBeVisible();
   await page.getByLabel("Email address").fill("avery@example.com");
-  await page.getByRole("button", { name: "Next", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Send verification code", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Verify your email" })).toBeFocused();
   const code = page.getByLabel("Verification code");
   await code.focus();

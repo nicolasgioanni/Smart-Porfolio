@@ -1055,3 +1055,92 @@ test("shows page content immediately when reduced motion is requested", async ({
   await expect(pageBody).toHaveCSS("opacity", "1");
   await expect(pageBody).toHaveCSS("transform", "none");
 });
+
+test("offers a first-focus skip link and forced-colors focus outline", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  expect(await skip.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+});
+
+test("holds dock motion on focus and remembers an explicit pause", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: viewportHeight });
+  await openHome(page);
+  const rail = page.locator(".mobile-navigation__rail");
+  const pause = page.getByRole("button", { name: "Pause navigation motion" });
+  await expect(pause).toBeVisible();
+  await pause.focus();
+  await page.clock.runFor(6000);
+  await expect(rail).not.toHaveAttribute("data-automating", "");
+  await pause.click();
+  await expect(page.getByRole("button", { name: "Resume navigation motion" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Resume navigation motion" })).toBeVisible();
+  await page.clock.runFor(6000);
+  await expect(rail).not.toHaveAttribute("data-automating", "");
+});
+
+test("keeps static shell links and photo without scripting", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 844 } });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.locator(".site-brand__static-image")).toBeVisible();
+  await expect(page.getByRole("button", { name: /choose color theme/i })).toBeHidden();
+  await expect(page.getByRole("button", { name: /view .* profile photo/i })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: /main navigation/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Details" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Footer notices" })).toBeAttached();
+  await context.close();
+});
+
+
+test("animates the profile preview from its trigger and returns focus", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: /view .* profile photo/i });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: /profile photo/i });
+  const frame = dialog.locator(":scope");
+  await expect(dialog).toBeVisible();
+  expect(await frame.evaluate((element) => getComputedStyle(element).getPropertyValue("--modal-origin-y").trim())).not.toBe("0px");
+  expect(await frame.evaluate((element) => getComputedStyle(element).transitionDuration)).toContain("0.22s");
+  await page.getByRole("button", { name: /close profile photo preview/i }).click();
+  await expect(trigger).toBeFocused();
+});
+
+test("press feedback keeps the hit target stable and respects reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const link = page.getByRole("link", { name: "View Projects", exact: true });
+  await link.hover();
+  await link.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+  const hitTarget = () => link.evaluate((element) => ({
+    width: element.clientWidth,
+    height: element.clientHeight,
+    transform: getComputedStyle(element).transform
+  }));
+  const restingTarget = await hitTarget();
+  const pressScale = () => link.evaluate((element) => {
+    const transform = getComputedStyle(element, "::before").transform;
+    return new DOMMatrixReadOnly(transform === "none" ? undefined : transform).a;
+  });
+  await page.mouse.down();
+  expect(await pressScale()).toBeCloseTo(0.97);
+  expect(await hitTarget()).toEqual(restingTarget);
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await expect.poll(pressScale).toBe(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await link.hover();
+  await page.mouse.down();
+  expect(await pressScale()).toBe(1);
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ResearchMediaDialog } from "@/features/research/components/ResearchMediaDialog";
 import type { ResearchGraphicalAbstract } from "@/features/research/content/researchGraphicalAbstracts";
 
@@ -14,13 +14,16 @@ export function ResearchGraphicalAbstractPreview({
   title
 }: ResearchGraphicalAbstractPreviewProps) {
   const [open, setOpen] = useState(false);
+  const [enhanced, setEnhanced] = useState(false);
+  useEffect(() => setEnhanced(true), []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogId = `research-abstract-${useId().replaceAll(":", "")}`;
 
   return (
     <>
-      <figure className="research-abstract">
+      <figure className="research-abstract" data-enhanced={enhanced ? "true" : "false"}>
         <figcaption className="research-media-title research-abstract__title">{abstract.displayTitle}</figcaption>
+        {!enhanced && <img alt={abstract.alt} className="research-abstract__thumbnail research-abstract__static" decoding="async" height={abstract.height} loading="lazy" src={abstract.src} width={abstract.width} />}
         <button
           aria-controls={dialogId}
           aria-expanded={open}

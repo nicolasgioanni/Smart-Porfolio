@@ -96,6 +96,7 @@ function renderOverflowingRail(scrollLeft = 0) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   vi.useFakeTimers();
   animationFrames = new Map();
   nextAnimationFrameId = 1;
@@ -170,6 +171,26 @@ afterEach(() => {
 });
 
 describe("MobileNavigation", () => {
+  it("persists an explicit pause and holds motion while focus remains in the dock", () => {
+    const { rail, unmount } = renderOverflowingRail();
+    const pause = screen.getByRole("button", { name: "Pause navigation motion" });
+    expect(rail.contains(pause)).toBe(false);
+    fireEvent.click(pause);
+    expect(localStorage.getItem("portfolio-navigation-paused")).toBe("true");
+    expect(screen.getByRole("button", { name: "Resume navigation motion" })).toBeInTheDocument();
+    unmount();
+    const restored = renderOverflowingRail();
+    expect(screen.getByRole("button", { name: "Resume navigation motion" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resume navigation motion" }));
+    const route = within(restored.routes).getAllByRole("link")[0];
+    fireEvent.focusIn(route);
+    advanceIdleTimer(MOBILE_NAVIGATION_INTERACTION_RESUME_DELAY_MS + 1, 6000);
+    expect(restored.rail).not.toHaveAttribute("data-automating");
+    fireEvent.focusOut(route, { relatedTarget: document.body });
+    advanceIdleTimer(MOBILE_NAVIGATION_INTERACTION_RESUME_DELAY_MS + 1, 12000);
+    expect(restored.rail).toHaveAttribute("data-automating");
+  });
+
   it("renders one canonical route list with the current route identified", () => {
     render(<MobileNavigation items={navigationItems} />);
 
@@ -358,8 +379,7 @@ describe("MobileNavigation", () => {
       fireEvent.scroll(rail);
     }],
     ["wheel", (rail: HTMLElement) => fireEvent.wheel(rail)],
-    ["keyboard", (rail: HTMLElement) => fireEvent.keyDown(rail, { key: "ArrowRight" })],
-    ["focus", (rail: HTMLElement) => fireEvent.focus(within(rail).getByRole("link", { name: "Home" }))]
+    ["keyboard", (rail: HTMLElement) => fireEvent.keyDown(rail, { key: "ArrowRight" })]
   ])("pauses after %s interaction and resumes drift after five seconds", (_label, interact) => {
     const { rail } = renderOverflowingRail(80);
 
