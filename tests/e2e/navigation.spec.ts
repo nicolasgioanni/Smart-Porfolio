@@ -1197,7 +1197,7 @@ test("keeps static shell links and photo without scripting", async ({ browser })
   await expect(page.getByRole("button", { name: /view .* profile photo/i })).toBeHidden();
   await expect(page.getByRole("navigation", { name: /main navigation/i })).toBeVisible();
   await expect(page.getByRole("button", { name: "Details" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Footer notices" })).toBeAttached();
+  await expect(page.getByRole("contentinfo").getByRole("navigation", { name: "Notices", exact: true })).toBeVisible();
   await context.close();
 });
 
