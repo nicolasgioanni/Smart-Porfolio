@@ -18,6 +18,7 @@ import { resolveRouteHeaderContent } from "../../src/lib/content/routeHeaderCont
 import { siteRoutePaths, siteRoutes } from "../../src/lib/routing/siteRoutes";
 import { readGeneratedPortfolioContent } from "../../tests/e2e/generatedContent";
 import { installTurnstileMock } from "../../tests/e2e/browserTest";
+import { openNativeFooter } from "../../tests/e2e/nativeFooter";
 import { selectThemeWithChooser } from "../../tests/e2e/themePreference";
 import { inlineScriptSources } from "./csp.mjs";
 import { getRecommendationVerificationUrl } from "../../src/features/recommendations/content/recommendationVerification";
@@ -66,12 +67,12 @@ async function expectStaticProjects(page: Page) {
       const details = card.locator("details.project-visual-static__details");
       await expect(details).toHaveCount(1);
       await expect(details).not.toHaveAttribute("open", "");
-      await details.locator("summary").click();
+      await details.locator("summary").press("Enter");
       await expect(details).toHaveAttribute("open", "");
       await expect(details.locator(".project-diagram")).toBeVisible();
       const source = getProjectDiagramAction(project.links);
       if (source) await expect(details.locator("a.project-visual-switcher__media-link")).toHaveAttribute("href", source.link.url);
-      await details.locator("summary").click();
+      await details.locator("summary").press("Enter");
       await expect(details).not.toHaveAttribute("open", "");
     }
   }
@@ -196,12 +197,6 @@ test("serves every published static route without JavaScript", async ({ browser 
       } else {
         await expectStaticHome(page);
       }
-      for (const label of ["Notices", "Resources"]) {
-        const navigation = page.getByRole("navigation", { name: label });
-        await expect(navigation).toBeVisible();
-        expect(await navigation.getByRole("link").count()).toBeGreaterThan(0);
-        await expect(navigation.getByRole("link").first()).toBeVisible();
-      }
       if (route === siteRoutes.experience) {
         for (const [index, item] of selectExperienceDetailContent(content).entries()) {
           const card = main.locator("article.experience-card").nth(index);
@@ -222,6 +217,13 @@ test("serves every published static route without JavaScript", async ({ browser 
       }
       if (route === siteRoutes.projects) await expectStaticProjects(page);
       if (route === siteRoutes.research) await expectStaticResearch(page);
+      await openNativeFooter(page);
+      for (const label of ["Notices", "Resources"]) {
+        const navigation = page.getByRole("navigation", { name: label });
+        await expect(navigation).toBeVisible();
+        expect(await navigation.getByRole("link").count()).toBeGreaterThan(0);
+        await expect(navigation.getByRole("link").first()).toBeVisible();
+      }
     }
   } finally { await context.close(); }
 });
@@ -398,6 +400,7 @@ test("keeps exported recommendations, footer links and contact email usable when
     const source = getRecommendationVerificationUrl(item);
     if (source) await expect(card.getByRole("link", { name: `View ${item.recommenderName}'s recommendation on LinkedIn` })).toHaveAttribute("href", source);
   }
+  await openNativeFooter(page);
   const notices = page.getByRole("navigation", { name: "Notices" }).filter({ visible: true });
   const resources = page.getByRole("navigation", { name: "Resources" }).filter({ visible: true });
   for (const [label, href] of [["Contact & Communication Terms", siteRoutes.contactTerms], ["Site Terms & Accuracy", "/terms"], ["Privacy Notice", "/privacy"], ["Security & Responsible Disclosure", "/security"]]) {
@@ -529,16 +532,18 @@ test("preserves an open Home disclosure when delayed application scripts hydrate
       await expect(nativeSkill).toHaveAttribute("open", "");
       await expect(nativeSkill.getByText(skill.details!, { exact: true })).toBeVisible();
     }
-    await expect(disclosure).toHaveAttribute("data-enhanced", "true");
+    await expect(disclosure).not.toHaveAttribute("data-enhanced", "true");
     await expect(disclosure).toHaveAttribute("open", "");
     await disclosure.locator("summary").click();
-    await expect(disclosure.locator("summary")).toHaveAttribute("aria-expanded", "false");
+    await expect(disclosure).not.toHaveAttribute("open", "");
     if (skill) {
       await nativeSkill.locator("summary").click();
       await expect(nativeSkill).not.toHaveAttribute("open", "");
-      await page.locator("main h1").click();
-      await expect(page.locator(".home-project-card__skills--static:visible")).toHaveCount(0);
     }
+    await page.locator("main h1").click();
+    await expect(disclosure).toHaveAttribute("data-enhanced", "true");
+    await expect(disclosure.locator("summary")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".home-project-card__skills--static:visible")).toHaveCount(0);
     await expect(page.locator("main .home-education-item:visible")).toHaveCount(selectHomeContent(readGeneratedPortfolioContent()).education.length);
   } finally { releaseScripts(); }
 });

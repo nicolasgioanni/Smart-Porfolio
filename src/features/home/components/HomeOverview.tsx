@@ -47,7 +47,7 @@ export function HomeOverview({ content, projectHighlights, staticContent = false
           motionEnabled={motionEnabled}
           title="Education"
         >
-          <HomeEducationSummary items={content.education} />
+          <HomeEducationSummary items={content.education} staticContent={staticContent} />
         </HomeOverviewSection>
 
         <HomeOverviewSection

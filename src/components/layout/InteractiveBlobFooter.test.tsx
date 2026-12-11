@@ -220,9 +220,9 @@ describe("InteractiveBlobFooter", () => {
 
   it("server-renders accessible native navigation before enhancement", () => {
     const serverMarkup = renderToString(<InteractiveBlobFooter {...footerProps} />);
-    expect(serverMarkup).toContain('data-footer-state="expanded"');
-    expect(serverMarkup).not.toContain('class="blob-footer__toggle');
-    expect(serverMarkup).not.toContain('inert=""');
+    expect(serverMarkup).toContain('data-footer-state="compact"');
+    expect(serverMarkup).toContain('<details class="blob-footer__native"');
+    expect(serverMarkup).toContain('inert=""');
     expect(serverMarkup).toContain('class="blob-footer__runway"');
     expect(serverMarkup).toContain('class="blob-footer__runway-sentinel"');
     expect(serverMarkup).toContain('aria-label="Notices"');
@@ -247,8 +247,8 @@ describe("InteractiveBlobFooter", () => {
     document.body.append(staticContainer);
 
     const staticDetails = staticContainer.querySelector<HTMLElement>(".blob-footer__details");
-    expect(staticDetails).toHaveAttribute("aria-hidden", "false");
-    expect(staticDetails).not.toHaveAttribute("inert");
+    expect(staticDetails).toHaveAttribute("aria-hidden", "true");
+    expect(staticDetails).toHaveAttribute("inert");
 
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     let root: ReturnType<typeof hydrateRoot> | undefined;
@@ -285,7 +285,9 @@ describe("InteractiveBlobFooter", () => {
     const staticContainer = document.createElement("div");
     staticContainer.innerHTML = renderToString(<InteractiveBlobFooter {...footerProps} />);
     document.body.append(staticContainer);
-    const link = staticContainer.querySelector<HTMLAnchorElement>('a[href="/privacy"]');
+    const nativeDetails = staticContainer.querySelector<HTMLDetailsElement>(".blob-footer__native")!;
+    nativeDetails.open = true;
+    const link = nativeDetails.querySelector<HTMLAnchorElement>('a[href="/privacy"]');
     link?.focus();
     let root: ReturnType<typeof hydrateRoot> | undefined;
 
@@ -294,8 +296,8 @@ describe("InteractiveBlobFooter", () => {
         root = hydrateRoot(staticContainer, <InteractiveBlobFooter {...footerProps} />);
       });
       expect(link).toHaveFocus();
-      expect(staticContainer.querySelector(".blob-footer__details")).not.toHaveAttribute("inert");
-      expect(staticContainer.querySelector(".blob-footer__toggle")).toHaveAttribute("aria-expanded", "true");
+      expect(nativeDetails).toHaveAttribute("open");
+      expect(staticContainer.querySelector(".blob-footer__native")).toBe(nativeDetails);
     } finally {
       await act(async () => root?.unmount());
       staticContainer.remove();

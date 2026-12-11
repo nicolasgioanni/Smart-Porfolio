@@ -100,7 +100,7 @@ Long recommendations expose a native button with `aria-expanded`, `aria-controls
 
 ### Footer disclosure
 
-The footer's `Details` and `Collapse` button exposes `aria-expanded` and `aria-controls`. Collapsed detail content is `aria-hidden` and inert. Before enhancement, the footer details and links are available as ordinary HTML. After enhancement, each route begins with a fresh compact disclosure unless focus is already inside the details; layout settling and restored or programmatic scrolling cannot open it. Downward wheel, touch, pointer-scroll, or scroll-key intent can activate automatic expansion when the runway is reached. The explicit button remains available for device-independent control, and focused details are not hidden by automatic collapse within the same route.
+The footer's `Details` and `Collapse` button exposes `aria-expanded` and `aria-controls`. Collapsed detail content is `aria-hidden` and inert. The footer starts compact in both modes. Its native Details disclosure opens the Notices and Resources links with a pointer or keyboard, even when application scripts fail. An open or focused native disclosure keeps its state while scripts arrive. After enhancement, layout settling and restored or programmatic scrolling cannot open it. Downward wheel, touch, pointer-scroll, or scroll-key intent can activate automatic expansion when the runway is reached. The explicit button remains available for device-independent control, and focused details are not hidden by automatic collapse within the same route.
 
 ## Project visual views
 

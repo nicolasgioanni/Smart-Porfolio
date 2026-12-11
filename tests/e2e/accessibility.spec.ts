@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./browserTest";
 import { settleLayout, settlePageEntryMotion } from "./settleLayout";
+import { settleDetailPanelMotion } from "./detailOverlay";
 
 const routes = [
   ["/", /^Hi, I’m/],
@@ -169,6 +170,9 @@ test.describe("public-route accessibility", () => {
     await trigger.press("Enter");
     const panel = page.locator(`#${panelId}`);
     await expect(panel).toHaveAttribute("aria-hidden", "false");
+    await expect(panel.locator("..")).toHaveAttribute("data-visual-state", "open");
+    await settleDetailPanelMotion(panel);
+    await expect(panel).toHaveCSS("opacity", "1");
     await expectNoAxeViolations(page, "expanded Experience evidence");
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();

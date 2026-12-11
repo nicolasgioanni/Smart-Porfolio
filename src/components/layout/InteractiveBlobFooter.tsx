@@ -82,6 +82,7 @@ function RouteScopedInteractiveBlobFooter({
   const [enhanced, setEnhanced] = useState(false);
   const detailsId = useId();
   const detailsRef = useRef<HTMLDivElement | null>(null);
+  const nativeDetailsRef = useRef<HTMLDetailsElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   const runwaySentinelRef = useRef<HTMLSpanElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -93,11 +94,23 @@ function RouteScopedInteractiveBlobFooter({
   const scrollActivationArmedRef = useRef(false);
 
   useEffect(() => {
-    if (detailsRef.current?.contains(document.activeElement)) {
-      expandedRef.current = true;
-      setExpanded(true);
-    }
-    setEnhanced(true);
+    const nativeDetails = nativeDetailsRef.current;
+    if (!nativeDetails) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const upgradeWhenIdle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!nativeDetails.open && !nativeDetails.contains(document.activeElement)) setEnhanced(true);
+      }, 0);
+    };
+    if (!nativeDetails.open && !nativeDetails.contains(document.activeElement)) setEnhanced(true);
+    nativeDetails.addEventListener("toggle", upgradeWhenIdle);
+    nativeDetails.addEventListener("focusout", upgradeWhenIdle);
+    return () => {
+      clearTimeout(timer);
+      nativeDetails.removeEventListener("toggle", upgradeWhenIdle);
+      nativeDetails.removeEventListener("focusout", upgradeWhenIdle);
+    };
   }, []);
 
   const expandNow = useCallback(() => {
@@ -144,6 +157,7 @@ function RouteScopedInteractiveBlobFooter({
   );
 
   useEffect(() => {
+    if (!enhanced) return;
     lastScrollYRef.current = window.scrollY;
 
     function handleWheel(event: WheelEvent) {
@@ -208,9 +222,10 @@ function RouteScopedInteractiveBlobFooter({
       window.removeEventListener("wheel", handleWheel);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [evaluateRunwayPosition]);
+  }, [enhanced, evaluateRunwayPosition]);
 
   useEffect(() => {
+    if (!enhanced) return;
     const footer = footerRef.current;
     if (!footer || typeof IntersectionObserver === "undefined") return;
     const island = footer.querySelector<HTMLElement>(".blob-footer__island");
@@ -229,7 +244,7 @@ function RouteScopedInteractiveBlobFooter({
 
     observer.observe(island);
     return () => observer.disconnect();
-  }, [collapseUnlessDetailsFocused]);
+  }, [collapseUnlessDetailsFocused, enhanced]);
 
   function handleToggle() {
     if (!expanded) {
@@ -253,8 +268,9 @@ function RouteScopedInteractiveBlobFooter({
 
   return (
     <footer
-      className={["blob-footer", !enhanced || expanded ? "blob-footer--expanded" : "blob-footer--compact"].join(" ")}
-      data-footer-state={!enhanced || expanded ? "expanded" : "compact"}
+      className={["blob-footer", expanded ? "blob-footer--expanded" : "blob-footer--compact"].join(" ")}
+      data-footer-state={expanded ? "expanded" : "compact"}
+      data-enhanced={enhanced ? "true" : "false"}
       onBlurCapture={handleBlur}
       ref={footerRef}
     >
@@ -264,7 +280,7 @@ function RouteScopedInteractiveBlobFooter({
       <GlassBlob className="blob-footer__island" tone="footer">
         <div className="blob-footer__compact">
           <p className="blob-footer__copyright">{compactCopyright}</p>
-          {enhanced && <button
+          <button
             aria-controls={detailsId}
             aria-expanded={expanded}
             className="blob-footer__toggle hover-base-1 hover-base-1--compact"
@@ -273,14 +289,24 @@ function RouteScopedInteractiveBlobFooter({
             type="button"
           >
             {expanded ? "Collapse" : "Details"}
-          </button>}
+          </button>
         </div>
 
+        {!enhanced && (
+          <details className="blob-footer__native" ref={nativeDetailsRef} suppressHydrationWarning>
+            <summary className="blob-footer__native-toggle hover-base-1 hover-base-1--compact">Details</summary>
+            <div className="blob-footer__native-links">
+              <FooterLinkList label="Notices" links={noticeLinks} />
+              <FooterLinkList label="Resources" links={resourceLinks} />
+            </div>
+          </details>
+        )}
+
         <div
-          aria-hidden={enhanced && !expanded}
+          aria-hidden={!expanded}
           className="blob-footer__details"
           id={detailsId}
-          inert={enhanced && !expanded}
+          inert={!expanded}
           ref={detailsRef}
         >
           <div className="blob-footer__details-inner">

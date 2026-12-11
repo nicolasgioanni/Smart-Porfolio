@@ -1,3 +1,4 @@
+import { openNativeFooter } from "./nativeFooter";
 import { expect, test, type Locator, type Page } from "./browserTest";
 import { siteRoutePaths } from "../../src/lib/routing/siteRoutes";
 import { formatProfileOverviewDateRange } from "../../src/lib/formatting/profileContent";
@@ -87,6 +88,10 @@ async function expectDateLocationStackWithin(container: Locator, dateLine: Locat
 async function openEducation(page: Page) {
   await page.goto("/");
   await expect(getEducationSection(page).getByRole("heading", { level: 2, name: "Education", exact: true })).toBeAttached();
+  const detailedCount = selectHomeContent(readGeneratedPortfolioContent()).education.filter((item) => item.bullets.length > 0).length;
+  if (detailedCount > 0) {
+    await expect(getEducationSection(page).locator("details.home-education-item__disclosure[data-enhanced='true']")).toHaveCount(detailedCount);
+  }
 }
 
 function getEducationItem(page: Page, index: number): Locator {
@@ -1196,7 +1201,8 @@ test("keeps static shell links and photo without scripting", async ({ browser })
   await expect(page.getByRole("button", { name: /choose color theme/i })).toBeHidden();
   await expect(page.getByRole("button", { name: /view .* profile photo/i })).toBeHidden();
   await expect(page.getByRole("navigation", { name: /main navigation/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Details" })).toHaveCount(0);
+  await expect(page.locator("button.blob-footer__toggle")).toBeHidden();
+  await openNativeFooter(page);
   await expect(page.getByRole("contentinfo").getByRole("navigation", { name: "Notices", exact: true })).toBeVisible();
   await context.close();
 });
