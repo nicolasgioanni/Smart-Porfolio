@@ -247,6 +247,12 @@ test("keeps native disclosures usable on narrow screens", async ({ browser }) =>
       for (const route of ["/", "/experience", "/research"]) {
         await page.goto(route);
         if (route === "/") {
+          const footer = page.getByRole("contentinfo");
+          const nativeButton = await footer.locator("summary").boundingBox();
+          const copyright = await footer.locator(".blob-footer__copyright").boundingBox();
+          expect(nativeButton!.height).toBeGreaterThanOrEqual(44);
+          expect(nativeButton!.x).toBeGreaterThan(copyright!.x + copyright!.width);
+          expect(nativeButton!.y).toBeLessThan(copyright!.y + copyright!.height);
           const home = selectHomeContent(readGeneratedPortfolioContent());
           const projectDetails = home.projects.flatMap((project) => project.homeSkills.slice(0, 3))
             .filter((skill) => skill.summary?.trim() && skill.details?.trim()).length;

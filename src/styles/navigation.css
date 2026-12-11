@@ -373,7 +373,7 @@
 
 .blob-footer[data-enhanced="false"] .blob-footer__toggle { visibility: hidden; }
 
-.blob-footer__native-toggle {
+.blob-footer__native-toggle.hover-base-1 {
   position: absolute;
   top: var(--space-4);
   right: var(--space-5);
@@ -830,7 +830,7 @@
   .blob-footer__toggle,
   .blob-footer__native-toggle { min-height: 44px; }
 
-  .blob-footer__native-toggle { right: var(--space-4); }
+  .blob-footer__native-toggle.hover-base-1 { right: var(--space-4); }
 
   .blob-footer__compact {
     align-items: start;
