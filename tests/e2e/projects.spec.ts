@@ -4,7 +4,7 @@ import {
   expectNoBrowserConsoleIssues,
 } from "./browserConsole";
 import { readGeneratedPortfolioContent } from "./generatedContent";
-import { settleLayout } from "./settleLayout";
+import { settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { selectThemeWithChooser } from "./themePreference";
 import { selectProjectDetailContent } from "../../src/features/projects/content/selectProjectDetailContent";
 import {
@@ -753,14 +753,37 @@ test.describe("Projects showcase", () => {
     const workflowLabel = toggle.locator('.project-visual-switcher__toggle-label[data-view="workflow"]');
     await expect(previewLabel).toHaveCSS("transition-duration", "0.18s");
     await expect(workflowLabel).toHaveCSS("transition-duration", "0.18s");
-    await toggle.click();
-    await page.waitForTimeout(80);
+    // Capture each real CSS transition at its midpoint as soon as it starts,
+    // rather than assuming the browser has painted a particular wall-clock frame.
     for (const label of [previewLabel, workflowLabel]) {
+      await label.evaluate((element) => {
+        element.addEventListener("transitionrun", (event) => {
+          if (!(event instanceof TransitionEvent) || event.propertyName !== "opacity") return;
+          const transition = element.getAnimations().find(
+            (animation): animation is CSSTransition =>
+              animation instanceof CSSTransition && animation.transitionProperty === "opacity"
+          );
+          if (!transition) return;
+          const duration = transition.effect?.getComputedTiming().duration;
+          if (typeof duration !== "number") return;
+          transition.pause();
+          transition.currentTime = duration / 2;
+          (element as HTMLElement).dataset.crossfadeCaptured = "true";
+        }, { once: true });
+      });
+    }
+    await toggle.click();
+    for (const label of [previewLabel, workflowLabel]) {
+      await expect(label).toHaveAttribute("data-crossfade-captured", "true");
       const opacity = Number(await label.evaluate((element) => getComputedStyle(element).opacity));
       expect(opacity).toBeGreaterThan(0);
       expect(opacity).toBeLessThan(1);
     }
-    await page.waitForTimeout(140);
+    for (const label of [previewLabel, workflowLabel]) {
+      await label.evaluate((element) => {
+        element.getAnimations().forEach((animation) => animation.play());
+      });
+    }
     await expect(previewLabel).toHaveCSS("opacity", "1");
     await expect(workflowLabel).toHaveCSS("opacity", "0");
     await toggle.click();
@@ -903,14 +926,16 @@ test.describe("Projects showcase", () => {
     await expect(attributionLink).toHaveCSS("color", hoverColor);
   });
 
-  test("keeps the two-column boundary, contained workflows, and three palette variants usable", async ({
-    page,
-  }) => {
+  test("keeps the two-column boundary at 981 and 980 pixels", async ({ page }) => {
     await page.setViewportSize({ width: 981, height: 900 });
     await page.goto("/projects");
     await settleLayout(page);
 
     const cards = getProjectCards(page);
+    // Wait for the interactive route before measuring its cards.
+    await expect(getToggle(cards.first())).toBeVisible();
+    await expect(cards.nth(1)).toBeVisible();
+    await settlePageEntryMotion(page);
     const firstWide = await cards.nth(0).boundingBox();
     const secondWide = await cards.nth(1).boundingBox();
     expect(firstWide).not.toBeNull();
@@ -925,12 +950,19 @@ test.describe("Projects showcase", () => {
     expect(firstNarrow).not.toBeNull();
     expect(secondNarrow).not.toBeNull();
     expect(secondNarrow!.y).toBeGreaterThan(firstNarrow!.y + 1);
+  });
 
-    const leetNotes = cards.filter({
-      has: page.locator('[data-project-visual="leetnotes"]'),
-    });
-    const responsiveWidths = [320, 390, 720, 721, 980, 981, 1280] as const;
-    for (const theme of ["navy", "light", "dark"] as const) {
+  for (const theme of ["navy", "light", "dark"] as const) {
+    test(`keeps contained workflows and responsive project layouts usable in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 980, height: 900 });
+      await page.goto("/projects");
+      await settleLayout(page);
+      const cards = getProjectCards(page);
+      await expect(getToggle(cards.first())).toBeVisible();
+      const leetNotes = cards.filter({
+        has: page.locator('[data-project-visual="leetnotes"]'),
+      });
+      const responsiveWidths = [320, 390, 720, 721, 980, 981, 1280] as const;
       await selectThemeWithChooser(page, theme);
       for (const width of responsiveWidths) {
         await page.setViewportSize({ width, height: 900 });
@@ -962,8 +994,8 @@ test.describe("Projects showcase", () => {
       await page.setViewportSize({ width: 640, height: 900 });
       await settleLayout(page);
       await expectNoHorizontalOverflow(page);
-    }
-  });
+    });
+  }
 
   test("paints the selected preview after normal and reduced-motion view changes in Chromium", async ({
     page,
