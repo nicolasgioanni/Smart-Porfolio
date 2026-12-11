@@ -22,7 +22,7 @@ A thin inset semantic divider separates the visual controls from the footer. The
 
 Each known card starts on its preview. One centered native 44px button beneath the frame changes between `Architecture` and `Preview`; both labels occupy the same intrinsic button width with generous horizontal padding and crossfade over `180ms` without moving focus. There is no visible destination hint or directional-arrow copy. Enter and Space use native button behavior. Arrow keys, Home, and End work only while that control is focused. The media rotor turns from `rotateY(0deg)` to `rotateY(-180deg)` over `520ms cubic-bezier(.65, 0, .35, 1)`; a rapid toggle reverses from the current presentation. Its two mounted, individually clipped faces hide their reverse sides, and the inactive face is `aria-hidden` and inert. Reduced motion applies the selected face immediately. There are no tab roles, autoplay, animation library, or height transition.
 
-Static export and no-JavaScript routes render `ProjectStaticVisual`: a linked preview followed by an openable native `Architecture` disclosure whose diagram links to source. The shared shell swaps this server-rendered fallback in for the streamed route when scripting is unavailable.
+The initial Projects HTML renders `ProjectStaticVisual` with a linked preview and a native `Architecture` disclosure. Its diagram links to the source. The disclosure works with the keyboard or pointer before hydration and if the application bundle fails to load. After hydration the interactive card provides the two-sided preview.
 
 ## Provenance and editorial boundaries
 

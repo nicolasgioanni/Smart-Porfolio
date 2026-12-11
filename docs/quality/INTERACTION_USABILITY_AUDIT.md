@@ -41,8 +41,10 @@ The hosted palette check also caught an opaque center play control in Research w
 
 The Contact timeout check held a simulated first send beyond the actual 30-second client deadline. Back and Enter code reopened verification with one send attempt. The accessibility and zoom results describe the exercised browser states. Physical iPhone Safari, spoken screen-reader output and live mail delivery were outside this review.
 
-### Remaining failure mode
+### Application script failures
 
-A visitor can enable JavaScript and still lose an application script to a network error or a filter. In a separate 390px Chromium test, the HTML and styles loaded while requests for Next.js application bundles failed. Projects showed its heading, preview and links. The five Architecture buttons were visible, but clicking the first left its label and view unchanged. The browser did not render the native disclosures inside `noscript`. Experience, Research and Recommendations also exposed enabled controls without their event handlers. Contact kept its direct email link.
+On the previous revision, blocking application bundles at 390px left five visible Architecture buttons on Projects. Activating them did nothing. Experience, Research and Recommendations also exposed controls without handlers. Disabling JavaScript had passed because the browser displayed a different HTML branch in that case.
 
-The remaining improvement is to ship an operable native control as the initial HTML and replace it after its interactive counterpart is ready. A regression for this case must keep JavaScript enabled and interrupt the application bundles. Disabling JavaScript exercises a different path.
+The first document now includes native disclosures on Home and Projects, readable evidence on Experience and Research, native Research media, complete recommendations and ordinary footer links. Projects visitors can open Architecture and follow its source link before hydration. Contact retains its direct email link. Hydrated navigation keeps the existing route skeletons.
+
+The sealed-export browser regressions leave scripting enabled and abort real application requests. They operate the native controls, check the linked destinations, and separately interrupt Projects and Research feature bundles while other scripts load. One test opens Projects from an already interactive Home page and checks keyboard operation after the destination bundle fails. Another releases delayed scripts while a native Home disclosure is in use. This covers the failure the original JavaScript-disabled run missed.

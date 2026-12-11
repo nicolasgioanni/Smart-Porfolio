@@ -102,10 +102,10 @@ Do not make strict mode accept arbitrary extra sheets. Every accepted sheet beco
 
 1. Create `src/app/<route>/page.tsx` with route metadata and one H1 using `PageContainer` or a deliberate equivalent.
 2. Register every visitor route in `src/lib/routing/siteRoutes.ts` and explicitly classify it for indexing. Update the static sitemap and its parity tests for indexable routes; keep crawler policy aligned with [Search indexing](../operations/SEARCH_INDEXING.md#route-policy).
-3. Supply a segment layout with `RouteNoScriptFallback` outside the loading boundary and compose the complete server-rendered page there. Follow existing route layouts and the Research adapter where a feature-specific fallback is needed.
+3. For interactive routes, compose the feature’s native controls in `NativeRouteFallback` in the segment layout and wrap the loading presentation in `NativeRouteLoading`. See Projects for an example. For a static page of ordinary links, follow the existing legal layouts.
 4. Provide the route loading composition and align it with the resolved layout. Follow [Skeleton loading guidelines](../design/SKELETON_LOADING_GUIDELINES.md) and the skeleton specialist for geometry and regression contracts.
 5. Add the route to primary navigation, footer resources, or neither according to product hierarchy. Update component, navigation, metadata, fallback, and route-registry tests.
-6. Confirm the static export contains the expected HTML and test the exported route with JavaScript disabled. Add operational smoke coverage only when warranted by its defined scope.
+6. Operate the exported route with scripting disabled. For interactive pages, also leave JavaScript enabled and interrupt the application bundles, including a feature bundle by itself. Add operational smoke coverage only when warranted by its defined scope.
 7. Update the route maps in the root README and [Project structure](../architecture/PROJECT_STRUCTURE.md).
 
 A route that needs request-time server behavior does not belong under a Next.js route handler while `output: "export"` remains active. Review the runtime-endpoint pattern instead.

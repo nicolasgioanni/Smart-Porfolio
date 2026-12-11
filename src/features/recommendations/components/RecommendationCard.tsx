@@ -62,7 +62,12 @@ export function RecommendationCard({
       </header>
 
       {staticContent ? (
-        <blockquote>{renderQuoteWithLink(quote, item.fullQuoteLink)}</blockquote>
+        quote.length > 240 ? (
+          <details data-native-default-open open>
+            <summary>Recommendation from {item.recommenderName}</summary>
+            <blockquote>{renderQuoteWithLink(quote, item.fullQuoteLink)}</blockquote>
+          </details>
+        ) : <blockquote>{renderQuoteWithLink(quote, item.fullQuoteLink)}</blockquote>
       ) : (
         <ExpandableRecommendationText
           collapsedLineCount={collapsedLineCount}

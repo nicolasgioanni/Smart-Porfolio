@@ -47,20 +47,6 @@ function isEditableOrInteractiveTarget(target: EventTarget | null): boolean {
   );
 }
 
-function FooterNoScriptNavigation({
-  noticeLinks,
-  resourceLinks
-}: Pick<InteractiveBlobFooterProps, "noticeLinks" | "resourceLinks">) {
-  return (
-    <noscript>
-      <div className="blob-footer__noscript">
-        <FooterLinkList label="Footer notices" links={noticeLinks} />
-        <FooterLinkList label="Footer resources" links={resourceLinks} />
-      </div>
-    </noscript>
-  );
-}
-
 function FooterLinkList({ label, links }: { label: string; links: ProgressiveFooterLink[] }) {
   return (
     <nav aria-label={label} className="blob-footer__column">
@@ -94,7 +80,6 @@ function RouteScopedInteractiveBlobFooter({
 }: InteractiveBlobFooterProps) {
   const [expanded, setExpanded] = useState(false);
   const [enhanced, setEnhanced] = useState(false);
-  useEffect(() => setEnhanced(true), []);
   const detailsId = useId();
   const detailsRef = useRef<HTMLDivElement | null>(null);
   const footerRef = useRef<HTMLElement>(null);
@@ -106,6 +91,14 @@ function RouteScopedInteractiveBlobFooter({
   const manualCollapseSuppressedRef = useRef(false);
   const pendingCollapseRef = useRef(false);
   const scrollActivationArmedRef = useRef(false);
+
+  useEffect(() => {
+    if (detailsRef.current?.contains(document.activeElement)) {
+      expandedRef.current = true;
+      setExpanded(true);
+    }
+    setEnhanced(true);
+  }, []);
 
   const expandNow = useCallback(() => {
     pendingCollapseRef.current = false;
@@ -260,8 +253,8 @@ function RouteScopedInteractiveBlobFooter({
 
   return (
     <footer
-      className={["blob-footer", expanded ? "blob-footer--expanded" : "blob-footer--compact"].join(" ")}
-      data-footer-state={expanded ? "expanded" : "compact"}
+      className={["blob-footer", !enhanced || expanded ? "blob-footer--expanded" : "blob-footer--compact"].join(" ")}
+      data-footer-state={!enhanced || expanded ? "expanded" : "compact"}
       onBlurCapture={handleBlur}
       ref={footerRef}
     >
@@ -284,10 +277,10 @@ function RouteScopedInteractiveBlobFooter({
         </div>
 
         <div
-          aria-hidden={!expanded}
+          aria-hidden={enhanced && !expanded}
           className="blob-footer__details"
           id={detailsId}
-          inert={!expanded}
+          inert={enhanced && !expanded}
           ref={detailsRef}
         >
           <div className="blob-footer__details-inner">
@@ -304,7 +297,6 @@ function RouteScopedInteractiveBlobFooter({
             <p className="blob-footer__closing">{closingStatement}</p>
           </div>
         </div>
-        <FooterNoScriptNavigation noticeLinks={noticeLinks} resourceLinks={resourceLinks} />
       </GlassBlob>
     </footer>
   );

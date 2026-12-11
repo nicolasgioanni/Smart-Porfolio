@@ -218,16 +218,15 @@ describe("InteractiveBlobFooter", () => {
     vi.unstubAllGlobals();
   });
 
-  it("server-renders the compact accessible fallback with native navigation", () => {
+  it("server-renders accessible native navigation before enhancement", () => {
     const serverMarkup = renderToString(<InteractiveBlobFooter {...footerProps} />);
-    expect(serverMarkup).toContain('data-footer-state="compact"');
+    expect(serverMarkup).toContain('data-footer-state="expanded"');
     expect(serverMarkup).not.toContain('class="blob-footer__toggle');
-    expect(serverMarkup).toContain('aria-hidden="true"');
-    expect(serverMarkup).toContain('inert=""');
+    expect(serverMarkup).not.toContain('inert=""');
     expect(serverMarkup).toContain('class="blob-footer__runway"');
     expect(serverMarkup).toContain('class="blob-footer__runway-sentinel"');
-    expect(serverMarkup).toContain('aria-label="Footer notices"');
-    expect(serverMarkup).toContain('aria-label="Footer resources"');
+    expect(serverMarkup).toContain('aria-label="Notices"');
+    expect(serverMarkup).toContain('aria-label="Resources"');
 
     const { container } = renderFooter();
     const toggle = screen.getByRole("button", { name: "Details" });
@@ -242,14 +241,14 @@ describe("InteractiveBlobFooter", () => {
     expect(container.querySelector(".glass-icon-link")).not.toBeInTheDocument();
   });
 
-  it("synchronizes server-rendered inert state with disclosure without hydration warnings", async () => {
+  it("enhances server-rendered navigation without hydration warnings", async () => {
     const staticContainer = document.createElement("div");
     staticContainer.innerHTML = renderToString(<InteractiveBlobFooter {...footerProps} />);
     document.body.append(staticContainer);
 
     const staticDetails = staticContainer.querySelector<HTMLElement>(".blob-footer__details");
-    expect(staticDetails).toHaveAttribute("aria-hidden", "true");
-    expect(staticDetails).toHaveAttribute("inert");
+    expect(staticDetails).toHaveAttribute("aria-hidden", "false");
+    expect(staticDetails).not.toHaveAttribute("inert");
 
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     let root: ReturnType<typeof hydrateRoot> | undefined;
@@ -276,6 +275,27 @@ describe("InteractiveBlobFooter", () => {
       expect(details).toHaveAttribute("aria-hidden", "true");
       expect(details).toHaveAttribute("inert");
       expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => root?.unmount());
+      staticContainer.remove();
+    }
+  });
+
+  it("keeps a focused fallback link available through hydration", async () => {
+    const staticContainer = document.createElement("div");
+    staticContainer.innerHTML = renderToString(<InteractiveBlobFooter {...footerProps} />);
+    document.body.append(staticContainer);
+    const link = staticContainer.querySelector<HTMLAnchorElement>('a[href="/privacy"]');
+    link?.focus();
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+
+    try {
+      await act(async () => {
+        root = hydrateRoot(staticContainer, <InteractiveBlobFooter {...footerProps} />);
+      });
+      expect(link).toHaveFocus();
+      expect(staticContainer.querySelector(".blob-footer__details")).not.toHaveAttribute("inert");
+      expect(staticContainer.querySelector(".blob-footer__toggle")).toHaveAttribute("aria-expanded", "true");
     } finally {
       await act(async () => root?.unmount());
       staticContainer.remove();

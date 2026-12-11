@@ -1,6 +1,7 @@
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RecommendationItem } from "@/content/types";
+import { RecommendationCard } from "@/features/recommendations/components/RecommendationCard";
 import { RecommendationsList } from "@/features/recommendations/components/RecommendationsList";
 import { MOBILE_UI_QUERY } from "@/components/responsive/useMediaQuery";
 
@@ -28,6 +29,21 @@ const recommendation: RecommendationItem = {
   detailOrder: 1,
   skills: []
 };
+
+describe("native recommendation content", () => {
+  it("keeps the complete linked quote visible in a native disclosure", () => {
+    const quote = `${longQuote} Visit the project.`;
+    const view = render(<RecommendationCard staticContent item={{
+      ...recommendation,
+      fullQuote: quote,
+      fullQuoteLink: { label: "the project", url: "https://example.com/project" }
+    }} />);
+    const details = view.container.querySelector("details")!;
+    expect(details).toHaveAttribute("open");
+    expect(details.querySelector("blockquote")?.textContent).toBe(quote);
+    expect(within(details).getByRole("link", { name: "the project" })).toHaveAttribute("href", "https://example.com/project");
+  });
+});
 
 function createRecommendations(): RecommendationItem[] {
   return [

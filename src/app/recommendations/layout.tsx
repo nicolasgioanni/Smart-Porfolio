@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RouteNoScriptFallback } from "@/components/layout/RouteNoScriptFallback";
+import { NativeRouteFallback } from "@/components/layout/NativeRouteFallback";
 import { EmptyState } from "@/components/portfolio/shared/EmptyState";
 import { FeaturedGrid } from "@/components/portfolio/shared/FeaturedGrid";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -20,5 +20,5 @@ export default function RecommendationsLayout({ children }: Readonly<{ children:
       ) : <EmptyState message="Professional recommendations will appear here when content is available." title="No recommendations yet" />}
     </PageContainer>
   );
-  return <RouteNoScriptFallback fallback={fallback}>{children}</RouteNoScriptFallback>;
+  return <NativeRouteFallback fallback={fallback}>{children}</NativeRouteFallback>;
 }
