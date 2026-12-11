@@ -926,16 +926,13 @@ test.describe("Projects showcase", () => {
     await expect(attributionLink).toHaveCSS("color", hoverColor);
   });
 
-  test("keeps the two-column boundary, contained workflows, and three palette variants usable", async ({
-    page,
-  }) => {
+  test("keeps the two-column boundary at 981 and 980 pixels", async ({ page }) => {
     await page.setViewportSize({ width: 981, height: 900 });
     await page.goto("/projects");
     await settleLayout(page);
 
     const cards = getProjectCards(page);
-    // The native fallback uses the same card classes but is replaced when
-    // the interactive route is ready. Measure the resolved cards only.
+    // Wait for the interactive route before measuring its cards.
     await expect(getToggle(cards.first())).toBeVisible();
     await expect(cards.nth(1)).toBeVisible();
     await settlePageEntryMotion(page);
@@ -953,12 +950,19 @@ test.describe("Projects showcase", () => {
     expect(firstNarrow).not.toBeNull();
     expect(secondNarrow).not.toBeNull();
     expect(secondNarrow!.y).toBeGreaterThan(firstNarrow!.y + 1);
+  });
 
-    const leetNotes = cards.filter({
-      has: page.locator('[data-project-visual="leetnotes"]'),
-    });
-    const responsiveWidths = [320, 390, 720, 721, 980, 981, 1280] as const;
-    for (const theme of ["navy", "light", "dark"] as const) {
+  for (const theme of ["navy", "light", "dark"] as const) {
+    test(`keeps contained workflows and responsive project layouts usable in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: 980, height: 900 });
+      await page.goto("/projects");
+      await settleLayout(page);
+      const cards = getProjectCards(page);
+      await expect(getToggle(cards.first())).toBeVisible();
+      const leetNotes = cards.filter({
+        has: page.locator('[data-project-visual="leetnotes"]'),
+      });
+      const responsiveWidths = [320, 390, 720, 721, 980, 981, 1280] as const;
       await selectThemeWithChooser(page, theme);
       for (const width of responsiveWidths) {
         await page.setViewportSize({ width, height: 900 });
@@ -990,8 +994,8 @@ test.describe("Projects showcase", () => {
       await page.setViewportSize({ width: 640, height: 900 });
       await settleLayout(page);
       await expectNoHorizontalOverflow(page);
-    }
-  });
+    });
+  }
 
   test("paints the selected preview after normal and reduced-motion view changes in Chromium", async ({
     page,
