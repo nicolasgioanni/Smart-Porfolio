@@ -3,6 +3,7 @@ import { expect, type Locator } from "./browserTest";
 /** Verifies the stable-width settings shell fits only its currently active view. */
 export async function expectSettingsActiveViewFit(player: Locator): Promise<void> {
   const settings = player.getByTestId("video-settings");
+  await expect(settings).toHaveAttribute("data-open", "true");
   const transitionGeometry = await settings.evaluate(async (element) => {
     const sample = () => {
       const viewport = element.querySelector<HTMLElement>(".research-video-player__settings-viewport");

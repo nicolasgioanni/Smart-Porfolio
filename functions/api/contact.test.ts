@@ -40,6 +40,12 @@ const otherSubmissionId = "92d8fa8c-93dd-4b65-821b-33b9867b389f";
 const thirdSubmissionId = "76c85491-ff24-44c6-ab99-8e553ec02c6a";
 const validStartedAt = Date.now() - 5_000;
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
+  return { promise, resolve };
+}
+
 interface ReservationRow {
   submission_id: string;
   email_hash: string;
@@ -307,28 +313,32 @@ describe("Cloudflare contact function security boundary", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const batch = vi.spyOn(rateLimitDatabase, "batch");
-    let resolveDerivation!: (key: CryptoKey) => void;
-    const deriveKey = vi.spyOn(crypto.subtle, "deriveKey").mockImplementation(
-      () => new Promise<CryptoKey>((resolve) => { resolveDerivation = resolve; })
-    );
+    const derivationStarted = deferred<void>();
+    const derivation = deferred<CryptoKey>();
+    const deriveKey = vi.spyOn(crypto.subtle, "deriveKey").mockImplementation(() => {
+      derivationStarted.resolve();
+      return derivation.promise;
+    });
     const sign = vi.spyOn(crypto.subtle, "sign");
 
     const responsePromise = invoke(requestFor(validPayload(), { cookie }));
-    for (let attempt = 0; attempt < 20 && !deriveKey.mock.calls.length; attempt += 1) {
-      await vi.advanceTimersByTimeAsync(0);
-    }
-    expect(deriveKey).toHaveBeenCalledTimes(1);
+    await derivationStarted.promise;
     await vi.advanceTimersByTimeAsync(40_000);
 
     const response = await responsePromise;
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ ok: false, error: "service_unavailable" });
-    expect(response.headers.get("Set-Cookie")).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(batch).not.toHaveBeenCalled();
+    try {
+      expect(deriveKey).toHaveBeenCalledTimes(1);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ ok: false, error: "service_unavailable" });
+      expect(response.headers.get("Set-Cookie")).toBeNull();
+      expect(sign).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(batch).not.toHaveBeenCalled();
+    } finally {
+      derivation.resolve({} as CryptoKey);
+      await Promise.resolve();
+    }
 
-    resolveDerivation({} as CryptoKey);
-    await Promise.resolve();
     expect(sign).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(batch).not.toHaveBeenCalled();
@@ -744,30 +754,27 @@ describe("pseudonymous rolling quota", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(startedAt));
     const originalBatch = rateLimitDatabase.batch.bind(rateLimitDatabase);
-    let resolveBatch!: () => void;
+    const batchStarted = deferred<void>();
+    const releaseBatch = deferred<void>();
     const batch = vi.spyOn(rateLimitDatabase, "batch").mockImplementation((statements) => {
-      return new Promise((resolve, reject) => {
-        resolveBatch = () => {
-          void originalBatch(statements).then(resolve, reject);
-        };
-      });
+      batchStarted.resolve();
+      return releaseBatch.promise.then(() => originalBatch(statements));
     });
     const fetchMock = vi.fn().mockResolvedValueOnce(mxResponse());
     vi.stubGlobal("fetch", fetchMock);
 
     const responsePromise = invoke(requestFor(validPayload(), { cookie }));
-    for (let attempt = 0; attempt < 20 && !batch.mock.calls.length; attempt += 1) {
-      await vi.advanceTimersByTimeAsync(0);
-    }
-    expect(batch).toHaveBeenCalledTimes(1);
+    await batchStarted.promise;
 
     vi.setSystemTime(new Date(startedAt + 3_000));
-    resolveBatch();
+    releaseBatch.resolve();
     await vi.advanceTimersByTimeAsync(0);
 
     const response = await responsePromise;
+    expect(batch).toHaveBeenCalledTimes(1);
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ ok: false, error: "service_unavailable" });
+    expect(rateLimitDatabase.rows.has(submissionId)).toBe(true);
     expect(fetchMock.mock.calls.some(([url]) => url === "https://api.resend.com/emails")).toBe(false);
   });
 
@@ -908,27 +915,34 @@ describe("sequential contact delivery", () => {
   it("aborts a stalled Resend request at the bounded provider deadline", async () => {
     const cookie = await ticketCookie();
     vi.useFakeTimers();
-    let providerSignal: AbortSignal | undefined;
+    const providerStarted = deferred<AbortSignal | null | undefined>();
+    const providerResponse = deferred<Response>();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(mxResponse())
       .mockImplementationOnce((_url: string, init: RequestInit) => {
-        providerSignal = init.signal ?? undefined;
-        return new Promise<Response>(() => undefined);
+        providerStarted.resolve(init.signal);
+        return providerResponse.promise;
       });
     vi.stubGlobal("fetch", fetchMock);
 
     const responsePromise = invoke(requestFor(validPayload(), { cookie }));
-    for (let attempt = 0; attempt < 20 && fetchMock.mock.calls.length < 2; attempt += 1) {
-      await vi.advanceTimersByTimeAsync(0);
-    }
-    expect(providerSignal?.aborted).toBe(false);
-    await vi.advanceTimersByTimeAsync(8_000);
+    const providerSignal = await providerStarted.promise;
+    const signalWasAbortedAtStart = providerSignal?.aborted;
+    try {
+      await vi.advanceTimersByTimeAsync(8_000);
 
-    const response = await responsePromise;
-    expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ ok: false, error: "delivery_failed" });
-    expect(providerSignal?.aborted).toBe(true);
+      const response = await responsePromise;
+      expect(signalWasAbortedAtStart).toBe(false);
+      expect(response.status).toBe(502);
+      expect(await response.json()).toEqual({ ok: false, error: "delivery_failed" });
+      expect(providerSignal?.aborted).toBe(true);
+      expect(rateLimitDatabase.rows.has(submissionId)).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      providerResponse.resolve(resendAccepted("late-visitor-id"));
+      await responsePromise;
+    }
   });
 
   it("sends the visitor first, then the owner with stable distinct idempotency keys", async () => {
