@@ -164,3 +164,8 @@
 .glass-icon-button {
   cursor: pointer;
 }
+
+@media (pointer: coarse) {
+  .glass-button, .glass-icon-link, .glass-icon-button { min-height: 44px; }
+  .glass-icon-link:not(.glass-icon-link--labeled), .glass-icon-button { min-width: 44px; }
+}

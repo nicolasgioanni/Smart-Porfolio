@@ -18,13 +18,13 @@ Keep this effect CSS-only and limited to opacity and transform. Do not add route
 
 ## Form validation feedback
 
-After each invalid Next or Review attempt, shake each invalid control and its validation message for `180ms` with `ease-in-out`, two iterations, and no more than `2px` of horizontal travel in either direction. Replay the shake for every invalid attempt even when the validation text has not changed. Under `prefers-reduced-motion: reduce`, disable the shake while preserving the error message, red field treatment, and focus behavior.
+After each invalid Continue, Send verification code, or Review attempt, shake each invalid control and its validation message for `180ms` with `ease-in-out`, two iterations, and no more than `2px` of horizontal travel in either direction. Replay the shake for every invalid attempt even when the validation text has not changed. Under `prefers-reduced-motion: reduce`, disable the shake while preserving the error message, red field treatment, and focus behavior.
 
 ## Contact step changes
 
-After verified entry, only the single live data-entry step fades in and settles upward over `8px` for `280ms` with the shared page-entry easing. Its frame snapshots the outgoing presentation height before Next, Review, or Back changes state, then performs one bounded height animation to the incoming step. This carries the normal-flow email fallback and contact-card boundary with the changing content without duplicating fields or scaling text. The frame releases its temporary height and clipping after completion, interruption, viewport change, document hiding, or unmount.
+After verified entry, only the single live data-entry step fades in and settles upward over `8px` for `280ms` with the shared page-entry easing. Its frame snapshots the outgoing presentation height before a forward or Back action changes state, then performs one bounded height animation to the incoming step. This carries the normal-flow email fallback and contact-card boundary with the changing content without duplicating fields or scaling text. The frame releases its temporary height and clipping after completion, interruption, viewport change, document hiding, or unmount.
 
-The verification gate and its reserved Turnstile well do not participate. Reduced motion disables both the CSS entrance and height interpolation. Unavailable Web Animations support, hidden documents, and equal measurements apply only the next height immediately while retaining the CSS entrance when the browser supports it; existing focus and live-region behavior remains unchanged.
+A confirmed submission reveals its decorative check once over 360ms; reduced motion displays it immediately. The verification gate and its reserved Turnstile well do not participate. Reduced motion disables both the CSS entrance and height interpolation. Unavailable Web Animations support, hidden documents, and equal measurements apply only the next height immediately while retaining the CSS entrance when the browser supports it; existing focus and live-region behavior remains unchanged.
 
 ## Contact notifications
 
@@ -66,7 +66,7 @@ At `max-width: 980px`, remove fixed-slot, overlay, reserve, and overlap-dimming 
 
 Hover Base 1 uses a solid semantic state layer for hover, focus, and selection. It may lift a control by one pixel on a genuine fine-pointer hover, but it does not animate a decorative sheen or highlight.
 
-Surface lift is limited to one pixel, pressing removes the lift, and state colors remain available without motion.
+Surface lift is limited to one pixel. Pressing compresses only the painted state layer to 97% without changing control geometry and returns over `120ms`; reduced motion removes that compression while retaining state colors.
 
 The persistent desktop route indicator moves after pathname commit. Its `420ms` FLIP animation uses `cubic-bezier(0.65, 0, 0.35, 1)` and may animate only transform and opacity. During the bounded `480ms` route-settlement window, geometry changes retarget from the indicator's current presentation rectangle using the remaining time. Resizing outside the window and first hydration snap to final geometry. Rapid route changes begin a new bounded transition from the current position.
 
@@ -82,7 +82,7 @@ Theme selection updates colors without closing the panel. After hydration, an el
 
 ## Modal dialogs
 
-Shared modal entry and exit use opacity plus a small consumer-configurable translation or scale over `180ms`. `src/styles/dialog.css` owns the lifecycle selectors so profile, skill, and media consumers do not duplicate timing or open-and-close state. Consumers may adjust geometry and the two entry-transform custom properties, but they must not add independent lifecycle timers.
+Shared modal entry and exit use opacity plus a small consumer-configurable translation or scale over `180ms`. `src/styles/dialog.css` owns the lifecycle selectors so profile, skill, and media consumers do not duplicate timing or open-and-close state. Consumers may adjust geometry and the two entry-transform custom properties, but they must not add independent lifecycle timers. Opted-in profile and graphical-abstract previews use the shared 220ms trigger-origin transition, with the same focus and dismissal lifecycle.
 
 Research graphical-abstract thumbnails transition their shadow and transform for a two-pixel direct lift on fine-pointer hover and keyboard `:focus-visible`. Their palette-dependent border state remains immediate so palette changes stay within the shared page-level transition. The image stays contained and the surrounding research card does not inherit that lift. The enlarged abstract uses only the shared modal lifecycle.
 
@@ -98,7 +98,7 @@ The volume range expands horizontally beside the sound button through width and 
 
 At `max-width: 980px`, route links followed by GitHub, LinkedIn, Email, and theme controls remain in one native horizontal rail. After each pathname loads, automatic motion starts immediately when the rail overflows. From the Home edge it drifts immediately; from another position it first returns to that edge over `420ms`, then drifts at approximately `20px` per second and reverses at each boundary. Controls are never cloned or reordered, and the motion has no live announcement.
 
-Pointer, swipe, wheel, keyboard, focus, or native scroll interaction inside the rail pauses automatic motion and restarts a `5000ms` inactivity delay. When that delay completes, drift resumes from the current scroll position and preserves its prior direction instead of returning Home. An open theme menu holds the pause; closing it starts a fresh inactivity delay. A new pathname starts motion immediately again. Pause countdowns while the document is hidden, and cancel timers and animation frames when the mobile breakpoint exits or the component unmounts. Reduced motion disables the automatic return and drift while preserving manual horizontal scrolling. Native hard clipping marks the rail boundary without altering content opacity.
+Pointer, swipe, wheel, keyboard, focus, or native scroll interaction inside the rail pauses automatic motion and restarts a `5000ms` inactivity delay. When that delay completes, drift resumes from the current scroll position and preserves its prior direction instead of returning Home. An open theme menu holds the pause; closing it starts a fresh inactivity delay. A persistent Pause/Resume control holds drift across routes when selected. Keyboard focus within the navigation shell holds drift until focus leaves; the normal inactivity delay then applies. A new pathname starts motion immediately again unless the visitor paused it. Pause countdowns while the document is hidden, and cancel timers and animation frames when the mobile breakpoint exits or the component unmounts. Reduced motion disables the automatic return and drift while preserving manual horizontal scrolling. Native hard clipping marks the rail boundary without altering content opacity.
 
 ## Scroll reveal
 

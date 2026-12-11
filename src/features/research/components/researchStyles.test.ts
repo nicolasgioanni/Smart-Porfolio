@@ -199,7 +199,7 @@ describe("research showcase styles", () => {
     expect(researchStyles).toMatch(/\.research-video-player__speed-range\s*\{[^}]*width:\s*100%[^}]*max-width:\s*100%[^}]*min-width:\s*0/);
     expect(researchStyles).toMatch(/@container research-video-preview \(max-width: 30rem\)[\s\S]*?\.research-video__viewport\[data-enhanced="true"\]:not\(:fullscreen\):not\(:-webkit-full-screen\)\s*\{[^}]*min-block-size:\s*320px/);
     expect(researchStyles).not.toMatch(/@media \(max-width: 420px\)[\s\S]*?\.research-video__viewport\s*\{[^}]*min-block-size/);
-    expect(researchStyles).not.toMatch(/\.research-video-player__settings-root\[data-open="false"\],[\s\S]*?display:\s*none/);
+    expect(researchStyles).not.toMatch(/\.research-video-player__settings-root\[data-open="false"\],[^{]*\{[^}]*display:\s*none/);
     expect(researchStyles).toMatch(/@media \(pointer: coarse\)[\s\S]*?\.research-video-player__settings button[\s\S]*?min-height:\s*44px/);
     expect(researchStyles).toMatch(/\.research-video-player:fullscreen,[\s\S]*?\.research-video-player:-webkit-full-screen/);
     expect(researchStyles).toMatch(

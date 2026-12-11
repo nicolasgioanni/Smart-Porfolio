@@ -1,7 +1,7 @@
 "use client";
 
 import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useReducedMotionPreference } from "@/components/motion/useReducedMotionPreference";
 
@@ -26,6 +26,7 @@ type ModalDialogProps = ModalDialogAccessibleName & {
   onOpenError?: () => void;
   onRequestClose: () => void;
   open: boolean;
+  originateFromTrigger?: boolean;
   presentation?: "portal" | "in-place";
   restoreFocusRef?: RefObject<HTMLElement | null>;
   rootClassName?: string;
@@ -159,6 +160,7 @@ export function ModalDialog({
   onOpenError,
   onRequestClose,
   open,
+  originateFromTrigger = false,
   presentation = "portal",
   restoreFocusRef,
   rootClassName
@@ -222,6 +224,22 @@ export function ModalDialog({
     setPortalReady(true);
   }, []);
 
+  useLayoutEffect(() => {
+    if (!open || !originateFromTrigger || !mounted || !dialogFrameRef.current || !restoreFocusRef?.current) return;
+    const frame = dialogFrameRef.current;
+    const target = restoreFocusRef.current.getBoundingClientRect();
+    // Measure the resting frame, including on a rapid reopen during its exit.
+    const previousTransform = frame.style.transform;
+    const previousTransition = frame.style.transition;
+    frame.style.transition = "none";
+    frame.style.transform = "none";
+    const bounds = frame.getBoundingClientRect();
+    frame.style.transform = previousTransform;
+    frame.style.transition = previousTransition;
+    frame.style.setProperty("--modal-origin-x", `${target.left + target.width / 2 - (bounds.left + bounds.width / 2)}px`);
+    frame.style.setProperty("--modal-origin-y", `${target.top + target.height / 2 - (bounds.top + bounds.height / 2)}px`);
+  }, [mounted, open, originateFromTrigger, portalReady, restoreFocusRef]);
+
   useEffect(() => {
     if (!hasModalLifecycle) return;
     return registerModalDialog(dialogInstanceIdRef.current, dialogRootRef.current);
@@ -262,11 +280,11 @@ export function ModalDialog({
           restoreTarget.focus();
         }
       },
-      prefersReducedMotion ? 0 : modalDialogFadeMs
+      prefersReducedMotion ? 0 : originateFromTrigger ? 220 : modalDialogFadeMs
     );
 
     return () => window.clearTimeout(closeTimeout);
-  }, [hasModalLifecycle, isInPlace, open, prefersReducedMotion, restoreFocusRef]);
+  }, [hasModalLifecycle, isInPlace, open, originateFromTrigger, prefersReducedMotion, restoreFocusRef]);
 
   useEffect(() => {
     if (!hasModalLifecycle) return;
@@ -408,7 +426,7 @@ export function ModalDialog({
   const portalDialog = (
     <div
       aria-hidden={isAccessible ? undefined : "true"}
-      className={["modal-dialog", rootClassName].filter(Boolean).join(" ")}
+      className={["modal-dialog", originateFromTrigger ? "modal-dialog--origin" : null, rootClassName].filter(Boolean).join(" ")}
       data-testid={dataTestId}
       data-reduced-motion={prefersReducedMotion ? "true" : "false"}
       data-state={dialogState}

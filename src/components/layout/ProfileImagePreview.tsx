@@ -22,6 +22,7 @@ export function ProfileImagePreview({ alt, imageSrc, onClose, open, restoreFocus
       dialogId={dialogId}
       frameClassName="profile-image-preview__frame"
       initialFocusRef={closeButtonRef}
+      originateFromTrigger
       onRequestClose={onClose}
       open={open}
       restoreFocusRef={restoreFocusRef}

@@ -46,7 +46,7 @@ export function ProjectVisualTabs({ diagramAction, previewAction, projectId, pro
           <div className="project-visual-switcher__scene">
             <div className="project-visual-switcher__track" data-view={selectedView}>
               <div aria-hidden={showingWorkflow} className="project-visual-switcher__panel" id={previewPanelId} inert={showingWorkflow}>
-                <ProjectPreview action={previewAction} preview={visual.preview} />
+                <ProjectPreview action={previewAction} preview={visual.preview} projectTitle={projectTitle} />
               </div>
               <div aria-hidden={!showingWorkflow} className="project-visual-switcher__panel project-visual-switcher__panel--workflow" id={workflowPanelId} inert={!showingWorkflow}>
                 <ProjectDiagramLink action={diagramAction} diagram={visual.diagram} id={`${projectId}-${identifier}`} projectId={projectId} />

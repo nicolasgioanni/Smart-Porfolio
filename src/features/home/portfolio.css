@@ -792,6 +792,11 @@
   white-space: nowrap;
 }
 
+/* Native disclosures need their own flow when the interactive chips are hidden. */
+.home-project-card__skills--static {
+  display: block;
+}
+
 .home-project-card__actions {
   display: flex;
   flex-wrap: wrap;
@@ -1483,6 +1488,12 @@
   }
 }
 
+@media (max-width: 980px) {
+  .home-project-card--static { grid-template-rows: auto; }
+  .home-project-card--static .home-project-card__skills--static { display: block; }
+  .home-project-card--static .home-project-card__actions { grid-row: auto; }
+}
+
 @media (max-width: 620px) {
   .home-project-card__skills .project-skill-showcase {
     flex-wrap: wrap;
@@ -1652,4 +1663,13 @@
   .home-section__header {
     margin-bottom: var(--space-4);
   }
+}
+
+@media (pointer: coarse) {
+  .profile-overview__panel-action,
+  .profile-overview__research-link,
+  .home-section__header .section-header__action-button,
+  .home-research-card__actions .glass-button,
+  .home-project-card__actions .glass-button,
+  .home-project-card__skills .project-skill-showcase__trigger { min-height: 44px; }
 }

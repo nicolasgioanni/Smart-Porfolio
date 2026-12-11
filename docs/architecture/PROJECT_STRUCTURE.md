@@ -124,6 +124,8 @@ The recommendation route and navigation item remain discoverable only when recom
 
 `src/app/layout.tsx` loads generated content, resolves the server fallback theme, installs the pre-hydration system-preference script, creates metadata, and renders `SiteShell`. The shell composes the desktop top header or mobile bottom dock, route content, and progressive footer.
 
+Route layouts own their no-JavaScript content. Home reuses its selected sections and presents skill details as native disclosures. Experience and Research render both narrative depths through the shared `StaticNarrative` component. Experience passes the same workbook records to its server-rendered fallback and enhanced view so Next can reuse those records in the route payload. Recommendations share the quote-link renderer between static and expandable text. The exported-site tests operate these controls with scripting disabled, with application scripts blocked and with an individual feature bundle unavailable.
+
 - `src/components/layout/` owns page containers, header and footer composition, profile preview, and structural primitives.
 - `src/lib/routing/siteRoutes.ts` owns the canonical route registry. `src/components/navigation/` owns desktop and mobile navigation, external-link handling, active-route state, and social links.
 - `src/components/overlay/` owns reusable modal lifecycle, focus management, dismissal, and background-scroll locking, with portal rendering by default and an opt-in persistent in-place native-dialog presentation.
@@ -244,4 +246,4 @@ Vitest discovers the complete suite. ESLint, TypeScript, the static build, docum
 - [Testing](../quality/TESTING.md)
 - [Maintenance](../development/MAINTENANCE.md)
 
-Each route segment layout composes `RouteNoScriptFallback` outside its sibling loading boundary. Its native fallback exposes the complete server page only when scripting is disabled, while normal route children retain their direct `site-main` relationship for motion and skeleton checks. Research supplies its feature fallback through `ResearchNoScriptRouteGate`; shared layout components do not import feature modules. No runtime content fetching or export rewriting is involved.
+Interactive segment layouts pair the shared `NativeRouteFallback` with `NativeRouteLoading` in the sibling loading module. Each feature supplies its own native content. The shared layout owns the handoff to the enhanced page and the choice of initial native content or a navigation skeleton.

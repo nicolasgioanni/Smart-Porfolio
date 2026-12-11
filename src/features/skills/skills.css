@@ -305,3 +305,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (pointer: coarse) {
+  .project-skill-dialog__close { min-height: 44px; }
+}
+@media (pointer: coarse) {
+  button.skill-badge, .portfolio-skill-showcase__trigger, .project-skill-showcase__trigger { min-width: 44px; min-height: 44px; }
+}

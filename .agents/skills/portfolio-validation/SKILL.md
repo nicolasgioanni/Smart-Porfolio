@@ -23,6 +23,6 @@ Browser tests also run against strict workbook builds: derive authored values an
 
 For skeleton geometry, transition semantics, visual baselines, or the browser skeleton gate, read [Skeleton regression](../portfolio-skeleton-regression/SKILL.md) before changing anything. Its Linux-only visual baseline and three-part aggregate contract are mandatory.
 
-When feature files move, update local priority directories, required-file discovery, and the CI browser assignment discovery with the new owners; run the resolved import-graph contract and preserve existing browser selection. For route fallbacks, validate every exported route with JavaScript disabled and confirm native Research media, Home education, Projects disclosures, and footer links remain usable.
+When moving features, update priority directories, required files and CI browser discovery. Run the import-graph contract and preserve browser coverage. Test every exported route with scripting disabled. With scripting enabled, abort all bundles and then a single feature bundle. Operate native Research media, Home and Projects disclosures, and footer links.
 
 For changes to independent security lanes, verify each lane's fail-closed results and exact producer receipts, including unchanged and obsolete plans. Follow [Scanner governance](../../../docs/security/SCANNER_GOVERNANCE.md) for report privacy and exception ownership.

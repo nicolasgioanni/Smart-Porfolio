@@ -286,6 +286,7 @@ async function expectCustomPlayerContained(player: Locator) {
       center: centerControl
         ? { x: centerControl.x + centerControl.width / 2, y: centerControl.y + centerControl.height / 2 }
         : null,
+      coarse: window.matchMedia("(any-pointer: coarse)").matches,
       player: { clientWidth: playerElement.clientWidth, scrollWidth: playerElement.scrollWidth },
       playerBox: { bottom: playerBox.bottom, left: playerBox.left, right: playerBox.right, top: playerBox.top },
       seek: seek ? { centerY: seek.y + seek.height / 2 } : null,
@@ -304,7 +305,8 @@ async function expectCustomPlayerContained(player: Locator) {
   expect(geometry.video.top).toBeGreaterThanOrEqual(geometry.playerBox.top - 1);
   expect(geometry.video.bottom).toBeLessThanOrEqual(geometry.playerBox.bottom + 1);
   expect(geometry.bottomBar?.height).toBeGreaterThanOrEqual(60);
-  expect(geometry.bottomBar?.height).toBeLessThanOrEqual(74);
+  // Touch uses two distinct 44px rows so the scrubber and transport never overlap.
+  expect(geometry.bottomBar?.height).toBeLessThanOrEqual(geometry.coarse ? 89 : 74);
   expect(geometry.bottomBar?.left).toBeGreaterThanOrEqual(geometry.playerBox.left - 1);
   expect(geometry.bottomBar?.right).toBeLessThanOrEqual(geometry.playerBox.right + 1);
   expect(Math.abs((geometry.seek?.centerY ?? 0) - (geometry.time?.centerY ?? 0))).toBeLessThanOrEqual(1);
@@ -1570,6 +1572,39 @@ test.describe("Research showcase", () => {
     await expectDisclosureFocusToKeepRestingElevation(page, project!);
   });
 
+  test("enters mouse-opened video settings in keyboard tab order", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/research");
+    await settleLayout(page);
+    const player = page.locator('article.research-project[id="cytocv-miller-lab"]').getByTestId("research-video-player");
+    await wakeVideoControlsWithPointer(player);
+    const trigger = player.getByRole("button", { name: "Open video settings" });
+    const settings = player.getByTestId("video-settings");
+    await trigger.click();
+    await expect(settings).toHaveAttribute("data-open", "true");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("button", { name: /^Playback speed:/ })).toBeFocused();
+    const pip = settings.getByRole("button", { name: /picture in picture/i });
+    if (await pip.count()) {
+      await page.keyboard.press("Tab");
+      await expect(pip).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(settings.getByRole("button", { name: "Open enlarged player" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(player.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+    await expect(settings).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Shift+Tab");
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(player.getByRole("button", { name: /captions/i })).toBeFocused();
+    await trigger.click();
+    await expect(settings).toHaveAttribute("data-open", "true");
+    await page.keyboard.press("Shift+Tab");
+    await expect(player.getByRole("button", { name: /captions/i })).toBeFocused();
+  });
+
   test("plays CytoCV with enhanced caption, seek, setting, fullscreen, and paused dialog handoff controls", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/research");
@@ -1797,7 +1832,12 @@ test.describe("Research showcase", () => {
     await expect(settings).toHaveAttribute("role", "group");
     await expect(settings).toHaveAttribute("aria-label", "Video settings");
     await expect(settings).toHaveCSS("opacity", "1");
-    await speedRow.focus();
+    await expect(speedRow).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(expandButton).toBeFocused();
+    await expect(settings).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Space");
+    await expect(speedRow).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(settings).toHaveAttribute("data-view", "speeds");
     const focusedSpeedRange = settings.getByRole("slider", { name: "Playback speed" });
@@ -1817,8 +1857,23 @@ test.describe("Research showcase", () => {
     await player.hover();
     await expect(settings).toHaveCSS("opacity", "1");
     const expandFromSettings = settings.getByRole("button", { name: "Open enlarged player" });
-    await settings.evaluate((menu) => menu.scrollTo({ top: menu.scrollHeight }));
-    await expandFromSettings.focus();
+    await expect(speedRow).toBeFocused();
+    const pictureInPicture = settings.getByRole("button", { name: /picture in picture/i });
+    if (await pictureInPicture.count()) {
+      await page.keyboard.press("Tab");
+      await expect(pictureInPicture).toBeFocused();
+    }
+    await page.keyboard.press("Tab");
+    await expect(expandFromSettings).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(player.getByRole("button", { name: "Enter fullscreen" })).toBeFocused();
+    await expect(settings).toHaveAttribute("data-open", "false");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Enter");
+    await expect(speedRow).toBeFocused();
+    if (await pictureInPicture.count()) await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(expandFromSettings).toBeFocused();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });
     const dialogRoot = page.getByTestId("research-media-dialog");
@@ -1937,6 +1992,7 @@ test.describe("Research showcase", () => {
       expect(centerBox!.x + centerBox!.width / 2).toBeCloseTo(playerBox!.x + playerBox!.width / 2, 0);
       expect(centerBox!.y + centerBox!.height / 2).toBeCloseTo(playerBox!.y + playerBox!.height / 2, 0);
       expect(centerBox!.y + centerBox!.height).toBeLessThanOrEqual(bottomBarBox!.y + 1);
+      expect(seekBox!.height).toBeGreaterThanOrEqual(44);
       expect(seekBox!.y + seekBox!.height).toBeLessThanOrEqual(firstActionBox!.y + 1);
       await player.getByRole("button", { name: "Mute video" }).tap();
       const volumeRange = player.getByTestId("video-volume-range");
@@ -2121,9 +2177,21 @@ test.describe("Research showcase", () => {
         await expect(player.getByRole("button", { name: "Open video settings" })).toHaveCSS("color", /rgb\(/);
         const glassSurface = await player.evaluate((playerElement) => {
           const bar = playerElement.querySelector<HTMLElement>("[data-testid='research-video-bottom-controls']");
-          const control = playerElement.querySelector<HTMLElement>(".research-video-player__control");
+          const control = playerElement.querySelector<HTMLElement>(".research-video-player__center-control");
+          const toolbarControl = bar?.querySelector<HTMLElement>(".research-video-player__control");
           const icon = control?.querySelector<SVGElement>("svg");
-          if (!bar || !control || !icon) throw new Error("Missing a Research video glass surface.");
+          const shell = playerElement.closest<HTMLElement>(".site-shell");
+          if (!bar || !control || !toolbarControl || !icon || !shell) throw new Error("Missing a Research video glass surface.");
+
+          const originalGlassEffects = shell.dataset.glassEffects;
+          shell.dataset.glassEffects = "true";
+          const controlBackground = getComputedStyle(control, "::before").backgroundColor;
+          const toolbarBackground = getComputedStyle(toolbarControl, "::before").backgroundColor;
+          shell.dataset.glassEffects = "false";
+          const opaqueCenterBackground = getComputedStyle(control, "::before").backgroundColor;
+          const opaqueToolbarBackground = getComputedStyle(toolbarControl, "::before").backgroundColor;
+          if (originalGlassEffects === undefined) delete shell.dataset.glassEffects;
+          else shell.dataset.glassEffects = originalGlassEffects;
 
           return {
             barBackdrop: getComputedStyle(bar).backdropFilter,
@@ -2132,7 +2200,10 @@ test.describe("Research showcase", () => {
             barRadius: getComputedStyle(bar).borderTopLeftRadius,
             barShadow: getComputedStyle(bar).boxShadow,
             barColor: getComputedStyle(bar).color,
-            controlBackground: getComputedStyle(control, "::before").backgroundColor,
+            controlBackground,
+            toolbarBackground,
+            opaqueCenterBackground,
+            opaqueToolbarBackground,
             controlColor: getComputedStyle(control).color,
             iconColor: getComputedStyle(icon).color
           };
@@ -2143,6 +2214,9 @@ test.describe("Research showcase", () => {
         expect(glassSurface.barRadius).toBe("0px");
         expect(glassSurface.barShadow).toBe("none");
         expect(glassSurface.controlBackground).toMatch(/rgba\([^)]*,\s*0\.\d+\)|\/\s*0\.\d+\)/);
+        expect(glassSurface.toolbarBackground).toMatch(/rgba\([^)]*,\s*0\.\d+\)|\/\s*0\.\d+\)/);
+        expect(glassSurface.opaqueCenterBackground).toBe("rgb(6, 21, 34)");
+        expect(glassSurface.opaqueToolbarBackground).toBe("rgb(6, 21, 34)");
         expect(glassSurface.barColor).toMatch(/^rgb\(/);
         expect(glassSurface.controlColor).toMatch(/^rgb\(/);
         expect(glassSurface.iconColor).toMatch(/^rgb\(/);

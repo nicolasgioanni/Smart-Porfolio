@@ -265,6 +265,8 @@ export function ResearchVideoPlayer({
   const centerControlRef = useRef<HTMLButtonElement>(null);
   const raisedCaptionRef = useRef<HTMLParagraphElement>(null);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
+  const localFullscreenButtonRef = useRef<HTMLButtonElement>(null);
+  const fullscreenControlRef = fullscreenButtonRef ?? localFullscreenButtonRef;
   const speedMenuButtonRef = useRef<HTMLButtonElement>(null);
   const speedRangeRef = useRef<HTMLInputElement>(null);
   const settingsPopoverRef = useRef<HTMLDivElement>(null);
@@ -389,7 +391,7 @@ export function ResearchVideoPlayer({
   }, [settingsOpen]);
 
   useLayoutEffect(() => {
-    if (settingsView !== "root" || !restoreSpeedMenuFocusRef.current) return;
+    if (!settingsOpen || settingsView !== "root" || !restoreSpeedMenuFocusRef.current) return;
     if (programmaticPointerSettingsFocusRef.current) suppressSettingsFocusRef.current = true;
     speedMenuButtonRef.current?.focus();
     // WebKit delivers the inert speed-view blur after this layout effect; keep
@@ -397,7 +399,7 @@ export function ResearchVideoPlayer({
     queueMicrotask(() => {
       restoreSpeedMenuFocusRef.current = false;
     });
-  }, [settingsView]);
+  }, [settingsOpen, settingsView]);
 
   useLayoutEffect(() => {
     if (settingsView !== "speeds" || !focusSpeedMenuRef.current) return;
@@ -857,6 +859,7 @@ export function ResearchVideoPlayer({
     closeVolumeRange();
     programmaticPointerSettingsFocusRef.current = false;
     settingsPointerIntentRef.current = interactionRef.current === "pointer";
+    restoreSpeedMenuFocusRef.current = interactionRef.current === "keyboard";
     setSettingsPinned(interactionRef.current !== "pointer");
     setSettingsView("root");
     setSettingsOpen(true);
@@ -1172,11 +1175,40 @@ export function ResearchVideoPlayer({
     }
   }
 
+  function activeSettingsControls() {
+    const activeView = settingsPopoverRef.current?.querySelector('.research-video-player__settings-viewport > [data-open="true"]');
+    return activeView?.querySelectorAll<HTMLElement>("button:enabled, input:enabled");
+  }
+
+  function handleSettingsTab(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+    const controls = activeSettingsControls();
+    if (!controls?.length) return;
+    const boundary = event.shiftKey ? controls[0] : controls[controls.length - 1];
+    if (event.target !== boundary) return;
+
+    // The popover follows the toolbar in the DOM. Return to the trigger on
+    // backward exit, or continue forward through the next transport control.
+    const destination = event.shiftKey ? settingsButtonRef.current : fullscreenControlRef.current;
+    if (destination) {
+      event.preventDefault();
+      destination.focus();
+      closeSettings();
+    }
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     programmaticPointerSettingsFocusRef.current = false;
     interactionRef.current = "keyboard";
     setKeyboardFocusWithin(true);
     showControls();
+    if (event.key === "Tab" && !event.shiftKey && settingsOpen && event.target === settingsButtonRef.current) {
+      const firstControl = activeSettingsControls()?.[0];
+      if (firstControl) {
+        event.preventDefault();
+        firstControl.focus();
+      }
+    }
     handleEscape(event);
   }
 
@@ -1451,7 +1483,7 @@ export function ResearchVideoPlayer({
                 </VideoButton>
                 {fullscreenSupported || onRequestFullscreenFallback || onRequestExpand ? (
                   <VideoButton
-                    buttonRef={fullscreenButtonRef}
+                    buttonRef={fullscreenControlRef}
                     label={fullscreen || fullscreenFallbackActive ? "Exit fullscreen" : "Enter fullscreen"}
                     onClick={toggleFullscreen}
                   >
@@ -1471,6 +1503,7 @@ export function ResearchVideoPlayer({
             data-testid="video-settings"
             id={settingsId}
             inert={!settingsOpen}
+            onKeyDown={handleSettingsTab}
             onPointerEnter={(event) => {
               if (event.pointerType !== "touch") settingsPointerIntentRef.current = false;
               clearSoundDismissTimer();

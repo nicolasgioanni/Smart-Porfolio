@@ -1,6 +1,7 @@
 import type { EducationItem } from "@/content/types";
 import { EmptyState } from "@/components/portfolio/shared/EmptyState";
 import { formatEducationProgram, formatProfileOverviewDateRange } from "@/lib/formatting/profileContent";
+import { HomeEducationNativeDetails } from "@/features/home/components/HomeEducationNativeDetails";
 import { HomeEducationDetails } from "@/features/home/components/HomeEducationDetails";
 
 const initialsStopWords = new Set(["and", "at", "for", "of", "on", "the"]);
@@ -26,7 +27,7 @@ function getInstitutionInitials(name: string): string {
     .toUpperCase();
 }
 
-export function HomeEducationSummary({ items }: { items: EducationItem[] }) {
+export function HomeEducationSummary({ items, staticContent = false }: { items: EducationItem[]; staticContent?: boolean }) {
   if (items.length === 0) {
     return <EmptyState message="Education rows will appear here when content is available." />;
   }
@@ -73,7 +74,9 @@ export function HomeEducationSummary({ items }: { items: EducationItem[] }) {
               {dateLabel ? <p className="home-education-item__dates">{dateLabel}</p> : null}
               {item.location ? <p className="home-education-item__location">{item.location}</p> : null}
               {item.bullets.length > 0 ? (
-                <HomeEducationDetails bullets={item.bullets} institution={item.institution} />
+                staticContent
+                  ? <HomeEducationNativeDetails bullets={item.bullets} institution={item.institution} />
+                  : <HomeEducationDetails bullets={item.bullets} institution={item.institution} />
               ) : null}
             </div>
           </article>

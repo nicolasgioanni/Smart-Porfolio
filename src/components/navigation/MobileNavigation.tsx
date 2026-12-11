@@ -120,8 +120,17 @@ export function MobileNavigation({
   const overflowsRef = useRef(false);
   const [edge, setEdge] = useState<RailEdge>("none");
   const [overflows, setOverflows] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const [preferenceReady, setPreferenceReady] = useState(false);
 
-  externalPausedRef.current = externalPaused;
+  useEffect(() => {
+    try { setUserPaused(localStorage.getItem("portfolio-navigation-paused") === "true"); } catch { /* Storage is optional. */ }
+    setPreferenceReady(true);
+  }, []);
+
+  const held = externalPaused || userPaused || focusWithin;
+  externalPausedRef.current = held;
 
   const updateRailState = useCallback((): RailMeasurement | null => {
     const rail = railRef.current;
@@ -488,42 +497,67 @@ export function MobileNavigation({
   }, [mobileUiMode, pathname, prefersReducedMotion, updateRailState]);
 
   useEffect(() => {
-    automationControllerRef.current?.setExternalPaused(externalPaused);
-  }, [externalPaused]);
+    automationControllerRef.current?.setExternalPaused(held);
+  }, [held]);
+
+  function toggleUserPause() {
+    const nextPaused = !userPaused;
+    setUserPaused(nextPaused);
+    try {
+      localStorage.setItem("portfolio-navigation-paused", String(nextPaused));
+    } catch {
+      // Storage is optional; the current session still retains the choice.
+    }
+  }
 
   return (
     <div
-      className="mobile-navigation mobile-navigation__rail"
-      data-edge={edge}
-      data-overflow={overflows ? "true" : "false"}
-      onFocusCapture={pauseForInteraction}
-      onKeyDown={pauseForInteraction}
-      onPointerDown={pauseForInteraction}
-      onScroll={handleRailScroll}
-      onTouchStart={pauseForInteraction}
-      onWheel={pauseForInteraction}
-      ref={railRef}
+      className="mobile-navigation-shell"
+      onFocusCapture={() => setFocusWithin(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false);
+      }}
     >
-      <nav
-        aria-label="Mobile navigation"
-        className="mobile-navigation__routes"
+      <div
+        className="mobile-navigation mobile-navigation__rail"
+        data-edge={edge}
+        data-overflow={overflows ? "true" : "false"}
+        onFocusCapture={pauseForInteraction}
+        onKeyDown={pauseForInteraction}
+        onPointerDown={pauseForInteraction}
+        onScroll={handleRailScroll}
+        onTouchStart={pauseForInteraction}
+        onWheel={pauseForInteraction}
+        ref={railRef}
       >
-        {items.map((item) => {
-          const active = isNavigationItemActive(pathname, item.href);
+        <nav aria-label="Mobile navigation" className="mobile-navigation__routes">
+          {items.map((item) => {
+            const active = isNavigationItemActive(pathname, item.href);
 
-          return (
-            <Link
-              aria-current={active ? "page" : undefined}
-              className="mobile-navigation__link hover-base-1 hover-base-1--compact"
-              href={item.href}
-              key={item.href}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {actions}
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className="mobile-navigation__link hover-base-1 hover-base-1--compact"
+                href={item.href}
+                key={item.href}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+        {actions}
+      </div>
+      {preferenceReady && overflows && !prefersReducedMotion && (
+        <button
+          aria-label={userPaused ? "Resume navigation motion" : "Pause navigation motion"}
+          className="mobile-navigation__pause hover-base-1 hover-base-1--compact"
+          onClick={toggleUserPause}
+          type="button"
+        >
+          <span aria-hidden="true">{userPaused ? "▶" : "Ⅱ"}</span>
+        </button>
+      )}
     </div>
   );
 }

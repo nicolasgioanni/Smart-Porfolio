@@ -330,3 +330,7 @@
 .page-container--recommendations {
   position: relative;
 }
+
+.recommendation-card details[data-native-default-open] > summary {
+  min-height: 44px;
+}

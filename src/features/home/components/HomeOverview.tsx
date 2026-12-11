@@ -6,15 +6,18 @@ import { HomeFeaturedResearch } from "@/features/home/components/HomeFeaturedRes
 import { HomeOverviewSection } from "@/features/home/components/HomeOverviewSection";
 import { HomeRecommendations } from "@/features/home/components/HomeRecommendations";
 import { HomeSkillsSnapshot } from "@/features/home/components/HomeSkillsSnapshot";
+import { RecommendationCard } from "@/features/recommendations/components/RecommendationCard";
+import { EmptyState } from "@/components/portfolio/shared/EmptyState";
 import { PortfolioHero } from "@/features/home/components/PortfolioHero";
 
 type HomeOverviewProps = {
   content: HomePortfolioContent;
   projectHighlights: ReactNode;
+  staticContent?: boolean;
 };
 
-export function HomeOverview({ content, projectHighlights }: HomeOverviewProps) {
-  const motionEnabled = content.siteSettings.enableScrollMotion;
+export function HomeOverview({ content, projectHighlights, staticContent = false }: HomeOverviewProps) {
+  const motionEnabled = !staticContent && content.siteSettings.enableScrollMotion;
   const showRecommendations =
     content.siteSettings.enableRecommendations !== false &&
     (content.recommendations.length > 0 || content.siteSettings.showEmptyRecommendations === true);
@@ -44,7 +47,7 @@ export function HomeOverview({ content, projectHighlights }: HomeOverviewProps) 
           motionEnabled={motionEnabled}
           title="Education"
         >
-          <HomeEducationSummary items={content.education} />
+          <HomeEducationSummary items={content.education} staticContent={staticContent} />
         </HomeOverviewSection>
 
         <HomeOverviewSection
@@ -77,7 +80,7 @@ export function HomeOverview({ content, projectHighlights }: HomeOverviewProps) 
           title="Skills"
           wide
         >
-          <HomeSkillsSnapshot skillGroups={content.skillGroups} />
+          <HomeSkillsSnapshot skillGroups={content.skillGroups} staticContent={staticContent} />
         </HomeOverviewSection>
 
         {showRecommendations ? (
@@ -91,7 +94,19 @@ export function HomeOverview({ content, projectHighlights }: HomeOverviewProps) 
             title="Recommendations"
             wide
           >
-            <HomeRecommendations items={content.recommendations} showAction={false} />
+            {staticContent ? (
+              content.recommendations.length ? (
+                <div className="home-recommendations">
+                  <div className="home-recommendations__grid">
+                    {content.recommendations.map((item) => (
+                      <RecommendationCard key={item.id} item={item} variant="summary" staticContent />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <EmptyState message="Professional recommendations will appear here when content is available." title="No recommendations yet" />
+              )
+            ) : <HomeRecommendations items={content.recommendations} showAction={false} />}
           </HomeOverviewSection>
         ) : null}
       </div>

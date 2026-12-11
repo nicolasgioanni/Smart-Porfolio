@@ -1,3 +1,4 @@
+import { openNativeFooter } from "./nativeFooter";
 import { expect, test, type Locator, type Page } from "./browserTest";
 import { siteRoutePaths } from "../../src/lib/routing/siteRoutes";
 import { formatProfileOverviewDateRange } from "../../src/lib/formatting/profileContent";
@@ -87,6 +88,10 @@ async function expectDateLocationStackWithin(container: Locator, dateLine: Locat
 async function openEducation(page: Page) {
   await page.goto("/");
   await expect(getEducationSection(page).getByRole("heading", { level: 2, name: "Education", exact: true })).toBeAttached();
+  const detailedCount = selectHomeContent(readGeneratedPortfolioContent()).education.filter((item) => item.bullets.length > 0).length;
+  if (detailedCount > 0) {
+    await expect(getEducationSection(page).locator("details.home-education-item__disclosure[data-enhanced='true']")).toHaveCount(detailedCount);
+  }
 }
 
 function getEducationItem(page: Page, index: number): Locator {
@@ -553,6 +558,26 @@ for (const width of mobileWidths) {
   });
 }
 
+test("keeps home skill button targets at least 44 pixels on touch screens", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/");
+  const homeSkills = selectHomeContent(readGeneratedPortfolioContent()).skillGroups.flatMap((group) => group.skills);
+  const interactiveSkills = homeSkills.filter((skill) => skill.proficiency?.trim() && skill.summary?.trim() && skill.whereUsed?.trim());
+  const buttons = page.locator(".skills-cloud button.skill-badge:visible");
+  await expect(buttons).toHaveCount(interactiveSkills.length);
+  const sizes = await buttons.evaluateAll((elements) => elements.map((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return { width, height };
+  }));
+  for (const size of sizes) {
+    expect(size.width).toBeGreaterThanOrEqual(44);
+    expect(size.height).toBeGreaterThanOrEqual(44);
+  }
+  await expectNoDocumentOverflow(page);
+  await context.close();
+});
+
 test("opens the mobile theme chooser above the dock", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: viewportHeight });
   await openHome(page);
@@ -572,6 +597,89 @@ test("opens the mobile theme chooser above the dock", async ({ page }) => {
   expect(panelBox).not.toBeNull();
   expect(popoverBox?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(dockBox?.y ?? 0);
   expect((panelBox?.y ?? 0) + (panelBox?.height ?? 0)).toBeLessThanOrEqual((dockBox?.y ?? 0) + 2);
+});
+
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test(`keeps portaled theme options in sequential keyboard order (${reducedMotion})`, async ({ page, browserName }) => {
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const backTab = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/privacy");
+
+    const trigger = page.getByRole("button", { name: /choose color theme/i });
+    const group = page.getByRole("group", { name: "Color theme preference" });
+    const options = [
+      group.getByRole("button", { name: /^System, follows device setting/ }),
+      group.getByRole("button", { name: "Light", exact: true }),
+      group.getByRole("button", { name: "My mode", exact: true }),
+      group.getByRole("button", { name: "Dark", exact: true })
+    ];
+
+    // Start from the browser's natural tab order, including the skip link and dock.
+    for (let index = 0; index < 20 && !(await trigger.evaluate((element) => element === document.activeElement)); index += 1) {
+      await page.keyboard.press(tab);
+    }
+    await expect(trigger).toBeFocused();
+    for (const option of options) {
+      await page.keyboard.press(tab);
+      await expect(option).toBeFocused();
+    }
+    await page.keyboard.press(backTab);
+    await expect(options[2]!).toBeFocused();
+    await page.keyboard.press(tab);
+    await page.keyboard.press(tab);
+    if (reducedMotion === "no-preference") {
+      const pause = page.getByRole("button", { name: "Pause navigation motion" });
+      await expect(pause).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Resume navigation motion" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(pause).toBeFocused();
+      await page.keyboard.press(tab);
+    }
+    await expect(page.locator("main :is(a, button):visible").first()).toBeFocused();
+    await page.keyboard.press(backTab);
+    if (reducedMotion === "no-preference") {
+      await expect(page.getByRole("button", { name: "Pause navigation motion" })).toBeFocused();
+      await page.keyboard.press(backTab);
+    }
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press(backTab);
+    await expect(page.getByRole("link", { name: "Email", exact: true }).last()).toBeFocused();
+
+    // Moving backward from the first option returns to the trigger, not the portal's predecessor.
+    await trigger.focus();
+    await page.keyboard.press(tab);
+    await expect(options[0]!).toBeFocused();
+    await page.keyboard.press(backTab);
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+}
+
+test("keeps the desktop theme chooser in sequential keyboard order", async ({ page, browserName }) => {
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/privacy");
+  const trigger = page.getByRole("button", { name: /choose color theme/i });
+  for (let index = 0; index < 20 && !(await trigger.evaluate((element) => element === document.activeElement)); index += 1) {
+    await page.keyboard.press(tab);
+  }
+  await expect(trigger).toBeFocused();
+  const group = page.getByRole("group", { name: "Color theme preference" });
+  for (const option of [
+    group.getByRole("button", { name: /^System, follows device setting/ }),
+    group.getByRole("button", { name: "Light", exact: true }),
+    group.getByRole("button", { name: "My mode", exact: true }),
+    group.getByRole("button", { name: "Dark", exact: true })
+  ]) {
+    await page.keyboard.press(tab);
+    await expect(option).toBeFocused();
+  }
+  await page.keyboard.press(tab);
+  await expect(page.locator("main :is(a, button):visible").first()).toBeFocused();
 });
 
 test("follows the system color scheme until a visitor chooses an override", async ({ page }) => {
@@ -1054,4 +1162,94 @@ test("shows page content immediately when reduced motion is requested", async ({
   await expect(pageBody).toHaveCSS("animation-name", "none");
   await expect(pageBody).toHaveCSS("opacity", "1");
   await expect(pageBody).toHaveCSS("transform", "none");
+});
+
+test("offers a first-focus skip link and forced-colors focus outline", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  expect(await skip.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+});
+
+test("holds dock motion on focus and remembers an explicit pause", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: viewportHeight });
+  await openHome(page);
+  const rail = page.locator(".mobile-navigation__rail");
+  const pause = page.getByRole("button", { name: "Pause navigation motion" });
+  await expect(pause).toBeVisible();
+  await pause.focus();
+  await page.clock.runFor(6000);
+  await expect(rail).not.toHaveAttribute("data-automating", "");
+  await pause.click();
+  await expect(page.getByRole("button", { name: "Resume navigation motion" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Resume navigation motion" })).toBeVisible();
+  await page.clock.runFor(6000);
+  await expect(rail).not.toHaveAttribute("data-automating", "");
+});
+
+test("keeps static shell links and photo without scripting", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 844 } });
+  const page = await context.newPage();
+  await page.goto("/");
+  await expect(page.locator(".site-brand__static-image")).toBeVisible();
+  await expect(page.getByRole("button", { name: /choose color theme/i })).toBeHidden();
+  await expect(page.getByRole("button", { name: /view .* profile photo/i })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: /main navigation/i })).toBeVisible();
+  await expect(page.locator("button.blob-footer__toggle")).toBeHidden();
+  await openNativeFooter(page);
+  await expect(page.getByRole("contentinfo").getByRole("navigation", { name: "Notices", exact: true })).toBeVisible();
+  await context.close();
+});
+
+
+test("animates the profile preview from its trigger and returns focus", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: /view .* profile photo/i });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: /profile photo/i });
+  const frame = dialog.locator(":scope");
+  await expect(dialog).toBeVisible();
+  expect(await frame.evaluate((element) => getComputedStyle(element).getPropertyValue("--modal-origin-y").trim())).not.toBe("0px");
+  expect(await frame.evaluate((element) => getComputedStyle(element).transitionDuration)).toContain("0.22s");
+  await page.getByRole("button", { name: /close profile photo preview/i }).click();
+  await expect(trigger).toBeFocused();
+});
+
+test("press feedback keeps the hit target stable and respects reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const link = page.getByRole("link", { name: "View Projects", exact: true });
+  await link.hover();
+  await link.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+  const hitTarget = () => link.evaluate((element) => ({
+    width: element.clientWidth,
+    height: element.clientHeight,
+    transform: getComputedStyle(element).transform
+  }));
+  const restingTarget = await hitTarget();
+  const pressScale = () => link.evaluate((element) => {
+    const transform = getComputedStyle(element, "::before").transform;
+    return new DOMMatrixReadOnly(transform === "none" ? undefined : transform).a;
+  });
+  await page.mouse.down();
+  expect(await pressScale()).toBeCloseTo(0.97);
+  expect(await hitTarget()).toEqual(restingTarget);
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await expect.poll(pressScale).toBe(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await link.hover();
+  await page.mouse.down();
+  expect(await pressScale()).toBe(1);
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
 });

@@ -13,7 +13,13 @@ describe("SiteShell", () => {
       </SiteShell>
     );
 
-    expect(markup).toContain('<main class="site-main"><section>Privacy route body</section></main>');
+    const page = new DOMParser().parseFromString(markup, "text/html");
+    const link = page.querySelector("a");
+    const main = page.querySelector("main");
+    expect(link?.textContent).toBe("Skip to content");
+    expect(link?.hash).toBe(`#${main?.id}`);
+    expect(main?.tabIndex).toBe(-1);
+    expect(main?.querySelector("section")?.textContent).toBe("Privacy route body");
     expect(markup).not.toContain("noscript");
   });
 });

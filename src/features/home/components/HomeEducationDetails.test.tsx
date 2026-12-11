@@ -1,9 +1,20 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { HomeEducationNativeDetails } from "@/features/home/components/HomeEducationNativeDetails";
 import { HomeEducationDetails } from "@/features/home/components/HomeEducationDetails";
 
 describe("HomeEducationDetails", () => {
+  it("keeps the fallback disclosure native even after React renders it", () => {
+    const { container } = render(<HomeEducationNativeDetails bullets={["GPA: 3.9/4.0"]} institution="Example University" />);
+    const details = container.querySelector("details")!;
+    expect(details).not.toHaveAttribute("data-enhanced");
+    fireEvent.click(details.querySelector("summary")!);
+    expect(details).toHaveAttribute("open");
+    expect(details).not.toHaveAttribute("data-enhanced");
+    expect(screen.getByRole("list", { name: "Example University education details" })).toHaveTextContent("GPA: 3.9/4.0");
+  });
+
   it("keeps bullets and native labels in the static markup without enhanced accessibility state", () => {
     const markup = renderToStaticMarkup(
       <HomeEducationDetails bullets={["GPA: 3.9/4.0", "Relevant coursework: Algorithms"]} institution="Example University" />

@@ -65,7 +65,7 @@ describe("static portfolio security contracts", () => {
 
   it("renders structured recommendation quote links without parsing spreadsheet markup", () => {
     const recommendationTextSource = readFileSync(
-      path.join(projectRoot, "src", "features", "recommendations", "components", "ExpandableRecommendationText.tsx"),
+      path.join(projectRoot, "src", "features", "recommendations", "components", "renderQuoteWithLink.tsx"),
       "utf8"
     );
 
@@ -431,7 +431,9 @@ describe("static portfolio security contracts", () => {
     expect(projectSource).toMatch(/item\.homeSkills\.slice\(0,\s*3\)/);
     expect(projectSource).toMatch(/ProjectSkillShowcase/);
     expect(projectSource).toMatch(/projectTitle=\{item\.title\}\s+skills=\{visibleSkills\}/);
-    expect(projectSource).not.toMatch(/<SkillBadge|visibleSkills\.map/);
+    expect(projectSource).toMatch(/staticContent[\s\S]*visibleSkills\.map/);
+    expect(projectSource).toMatch(/<details[\s\S]*<summary>\{skill\.name\}<\/summary>/);
+    expect(projectSource).not.toMatch(/<SkillBadge/);
     expect(projectSource).toMatch(/import\s*{\s*getProjectActions\s*}\s*from\s*"@\/features\/projects\/selectors\/projectActions"/);
     expect(projectSource).toMatch(/const\s+actions\s*=\s*getProjectActions\(item\.links\)/);
     expect(projectActionsSource).toMatch(/Source code[\s\S]*Live demo/);

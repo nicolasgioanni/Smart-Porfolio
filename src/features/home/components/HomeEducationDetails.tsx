@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { HomeEducationNativeDetails } from "@/features/home/components/HomeEducationNativeDetails";
 import { useReducedMotionPreference } from "@/components/motion/useReducedMotionPreference";
 
 type HomeEducationDetailsProps = {
@@ -217,35 +218,10 @@ export function HomeEducationDetails({ bullets, institution }: HomeEducationDeta
   };
 
   return (
-    <details
-      className="home-education-item__disclosure"
-      data-enhanced={enhanced ? "true" : undefined}
-      data-expanded={enhanced ? expanded : undefined}
-      open={enhanced ? isOpen : undefined}
-      ref={detailsRef}
-    >
-      <summary
-        aria-expanded={enhanced ? expanded : undefined}
-        className="home-education-item__disclosure-summary hover-base-1 hover-base-1--compact hover-base-1--inline"
-        onClick={onSummaryClick}
-      >
-        <span className="home-education-item__disclosure-label-more">Show more</span>
-        <span className="home-education-item__disclosure-label-less">Show less</span>
-      </summary>
-      <div
-        aria-hidden={enhanced && !expanded ? true : undefined}
-        className="home-education-item__disclosure-content"
-        inert={enhanced && !expanded ? true : undefined}
-        ref={contentRef}
-      >
-        <div className="home-education-item__disclosure-measure" ref={measurementRef}>
-          <ul aria-label={`${institution} education details`} className="home-education-item__details">
-            {bullets.map((bullet) => (
-              <li key={bullet}>{bullet}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </details>
+    <HomeEducationNativeDetails
+      bullets={bullets}
+      institution={institution}
+      enhancement={{ contentRef, detailsRef, enhanced, expanded, isOpen, measurementRef, onSummaryClick }}
+    />
   );
 }

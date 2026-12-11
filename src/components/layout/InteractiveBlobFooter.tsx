@@ -47,20 +47,6 @@ function isEditableOrInteractiveTarget(target: EventTarget | null): boolean {
   );
 }
 
-function FooterNoScriptNavigation({
-  noticeLinks,
-  resourceLinks
-}: Pick<InteractiveBlobFooterProps, "noticeLinks" | "resourceLinks">) {
-  return (
-    <noscript>
-      <div className="blob-footer__noscript">
-        <FooterLinkList label="Footer notices" links={noticeLinks} />
-        <FooterLinkList label="Footer resources" links={resourceLinks} />
-      </div>
-    </noscript>
-  );
-}
-
 function FooterLinkList({ label, links }: { label: string; links: ProgressiveFooterLink[] }) {
   return (
     <nav aria-label={label} className="blob-footer__column">
@@ -93,8 +79,10 @@ function RouteScopedInteractiveBlobFooter({
   resourceLinks
 }: InteractiveBlobFooterProps) {
   const [expanded, setExpanded] = useState(false);
+  const [enhanced, setEnhanced] = useState(false);
   const detailsId = useId();
   const detailsRef = useRef<HTMLDivElement | null>(null);
+  const nativeDetailsRef = useRef<HTMLDetailsElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   const runwaySentinelRef = useRef<HTMLSpanElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -104,6 +92,26 @@ function RouteScopedInteractiveBlobFooter({
   const manualCollapseSuppressedRef = useRef(false);
   const pendingCollapseRef = useRef(false);
   const scrollActivationArmedRef = useRef(false);
+
+  useEffect(() => {
+    const nativeDetails = nativeDetailsRef.current;
+    if (!nativeDetails) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const upgradeWhenIdle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!nativeDetails.open && !nativeDetails.contains(document.activeElement)) setEnhanced(true);
+      }, 0);
+    };
+    if (!nativeDetails.open && !nativeDetails.contains(document.activeElement)) setEnhanced(true);
+    nativeDetails.addEventListener("toggle", upgradeWhenIdle);
+    nativeDetails.addEventListener("focusout", upgradeWhenIdle);
+    return () => {
+      clearTimeout(timer);
+      nativeDetails.removeEventListener("toggle", upgradeWhenIdle);
+      nativeDetails.removeEventListener("focusout", upgradeWhenIdle);
+    };
+  }, []);
 
   const expandNow = useCallback(() => {
     pendingCollapseRef.current = false;
@@ -149,6 +157,7 @@ function RouteScopedInteractiveBlobFooter({
   );
 
   useEffect(() => {
+    if (!enhanced) return;
     lastScrollYRef.current = window.scrollY;
 
     function handleWheel(event: WheelEvent) {
@@ -213,9 +222,10 @@ function RouteScopedInteractiveBlobFooter({
       window.removeEventListener("wheel", handleWheel);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [evaluateRunwayPosition]);
+  }, [enhanced, evaluateRunwayPosition]);
 
   useEffect(() => {
+    if (!enhanced) return;
     const footer = footerRef.current;
     if (!footer || typeof IntersectionObserver === "undefined") return;
     const island = footer.querySelector<HTMLElement>(".blob-footer__island");
@@ -234,7 +244,7 @@ function RouteScopedInteractiveBlobFooter({
 
     observer.observe(island);
     return () => observer.disconnect();
-  }, [collapseUnlessDetailsFocused]);
+  }, [collapseUnlessDetailsFocused, enhanced]);
 
   function handleToggle() {
     if (!expanded) {
@@ -260,6 +270,7 @@ function RouteScopedInteractiveBlobFooter({
     <footer
       className={["blob-footer", expanded ? "blob-footer--expanded" : "blob-footer--compact"].join(" ")}
       data-footer-state={expanded ? "expanded" : "compact"}
+      data-enhanced={enhanced ? "true" : "false"}
       onBlurCapture={handleBlur}
       ref={footerRef}
     >
@@ -280,6 +291,16 @@ function RouteScopedInteractiveBlobFooter({
             {expanded ? "Collapse" : "Details"}
           </button>
         </div>
+
+        {!enhanced && (
+          <details className="blob-footer__native" ref={nativeDetailsRef} suppressHydrationWarning>
+            <summary className="blob-footer__native-toggle hover-base-1 hover-base-1--compact">Details</summary>
+            <div className="blob-footer__native-links">
+              <FooterLinkList label="Notices" links={noticeLinks} />
+              <FooterLinkList label="Resources" links={resourceLinks} />
+            </div>
+          </details>
+        )}
 
         <div
           aria-hidden={!expanded}
@@ -302,7 +323,6 @@ function RouteScopedInteractiveBlobFooter({
             <p className="blob-footer__closing">{closingStatement}</p>
           </div>
         </div>
-        <FooterNoScriptNavigation noticeLinks={noticeLinks} resourceLinks={resourceLinks} />
       </GlassBlob>
     </footer>
   );

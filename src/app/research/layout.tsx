@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ResearchNoScriptRouteGate } from "@/components/layout/ResearchNoScriptRouteGate";
-import { ResearchShowcase } from "@/features/research/components/ResearchShowcase";
+import { NativeRouteFallback } from "@/components/layout/NativeRouteFallback";
+import { ResearchNoScriptFallback } from "@/features/research/components/ResearchNoScriptFallback";
 import { selectResearchDetailContent } from "@/features/research/content/selectResearchDetailContent";
 import { getPortfolioContent } from "@/lib/content/getPortfolioContent";
 
@@ -8,8 +8,8 @@ export default function ResearchLayout({ children }: Readonly<{ children: ReactN
   const content = getPortfolioContent();
 
   return (
-    <ResearchNoScriptRouteGate fallback={<ResearchShowcase items={selectResearchDetailContent(content)} motionEnabled={false} />}>
+    <NativeRouteFallback fallback={<ResearchNoScriptFallback items={selectResearchDetailContent(content)} />}>
       {children}
-    </ResearchNoScriptRouteGate>
+    </NativeRouteFallback>
   );
 }

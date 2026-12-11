@@ -7,9 +7,10 @@ import type { ProjectVisual } from "@/features/projects/selectors/projectVisualR
 type ProjectPreviewProps = {
   action?: ProjectAction;
   preview: ProjectVisual["preview"];
+  projectTitle: string;
 };
 
-export function ProjectPreview({ action, preview }: ProjectPreviewProps) {
+export function ProjectPreview({ action, preview, projectTitle }: ProjectPreviewProps) {
   const content = preview.kind === "leetnotes"
     ? <LeetNotesPreview />
     : preview.mobile ? (
@@ -20,7 +21,7 @@ export function ProjectPreview({ action, preview }: ProjectPreviewProps) {
     ) : <img alt={preview.alt} className={`project-visual-switcher__image project-visual-switcher__image--${preview.fit}`} height={preview.height} loading="lazy" src={preview.src} width={preview.width} />;
 
   return action ? (
-    <SmartLink aria-label={`${getProjectDestinationHint(action)} project preview`} className="project-visual-switcher__media-link" href={action.link.url}>
+    <SmartLink aria-label={`${getProjectDestinationHint(action)} for ${projectTitle}`} className="project-visual-switcher__media-link" href={action.link.url}>
       {content}
     </SmartLink>
   ) : content;

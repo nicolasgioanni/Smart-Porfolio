@@ -11,6 +11,7 @@ import {
   getProjectActions,
   getProjectDiagramAction,
   getProjectPreviewAction,
+  getProjectDestinationHint,
 } from "../../src/features/projects/selectors/projectActions";
 import { getProjectVisual } from "../../src/features/projects/selectors/projectVisualRegistry";
 
@@ -624,6 +625,7 @@ test.describe("Projects showcase", () => {
         .locator("a.project-visual-switcher__media-link");
 
       if (previewAction) {
+        await expect(preview).toHaveAccessibleName(`${getProjectDestinationHint(previewAction)} for ${project.title}`);
         await expect(preview).toHaveAttribute("href", previewAction.link.url);
         await expect(preview).toHaveAttribute("target", "_blank");
         await expect(preview).toHaveAttribute("rel", /noopener/);

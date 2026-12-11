@@ -472,7 +472,7 @@ describe("navigation helpers", () => {
     );
     expect(
       container.querySelector(
-        ".blob-header__island > .site-brand + .main-navigation + .mobile-navigation"
+        ".blob-header__island > .site-brand + .main-navigation + .mobile-navigation-shell > .mobile-navigation"
       )
     ).not.toBeNull();
     const mobileRail = container.querySelector(".mobile-navigation");

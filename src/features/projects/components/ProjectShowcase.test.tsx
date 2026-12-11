@@ -93,6 +93,8 @@ describe("Project showcase", () => {
     expect(enhancedMarkup).toContain("Architecture");
     expect(enhancedMarkup).toContain("Preview");
     expect(enhancedMarkup).not.toContain("project-visual-switcher__hint");
+    expect(enhancedMarkup).toContain('aria-label="Open live site for Compliance Label Assistant"');
+    expect(staticMarkup).toContain('aria-label="Open live site for Compliance Label Assistant"');
     expect(staticMarkup).toContain("<details");
     expect(staticMarkup).toContain("<summary>Architecture</summary>");
     expect(staticMarkup).toContain("https://github.com/nicolasgioanni/Compliance-Label-Assistant");

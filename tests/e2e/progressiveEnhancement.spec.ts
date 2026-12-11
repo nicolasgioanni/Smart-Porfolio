@@ -1,3 +1,4 @@
+import { openNativeFooter } from "./nativeFooter";
 import { expect, test } from "./browserTest";
 
 test.describe("progressive enhancement", () => {
@@ -41,8 +42,9 @@ test.describe("progressive enhancement", () => {
 
       await page.goto("/research");
       await expect(page.locator("main video[controls]").first()).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Footer notices" })).toBeVisible();
-      await expect(page.getByRole("navigation", { name: "Footer resources" })).toBeVisible();
+      await openNativeFooter(page);
+      await expect(page.getByRole("contentinfo").getByRole("navigation", { name: "Notices", exact: true })).toBeVisible();
+      await expect(page.getByRole("contentinfo").getByRole("navigation", { name: "Resources", exact: true })).toBeVisible();
     } finally {
       await context.close();
     }
