@@ -43,12 +43,12 @@ describe("progressive footer styles", () => {
     expect(navigationStyles).not.toMatch(/\.blob-footer(?:--expanded)?(?: \.blob-footer__island)?\s*\{[^}]*scale\(/);
   });
 
-  it("keeps the disclosure control's complete idle treatment unchanged when expanded", () => {
+  it("keeps the native and enhanced footer disclosures on the same idle surface", () => {
     expect(navigationStyles).toMatch(
-      /\.blob-footer__toggle\.hover-base-1\s*\{(?=[^}]*--hover-base-1-control-selected-shadow: none)(?=[^}]*--hover-base-1-selected-layer-opacity: 0)(?=[^}]*--hover-base-1-selected-text: var\(--color-ink-strong\))[^}]*\}/
+      /\.blob-footer__toggle\.hover-base-1,\s*\.blob-footer__native-toggle\.hover-base-1\s*\{(?=[^}]*--hover-base-1-control-selected-shadow: none)(?=[^}]*--hover-base-1-selected-layer-opacity: 0)(?=[^}]*--hover-base-1-selected-text: var\(--color-ink-strong\))[^}]*\}/
     );
     expect(navigationStyles).toMatch(
-      /\.blob-footer__toggle\s*\{(?=[^}]*border: 1px solid var\(--color-line\))(?=[^}]*color: var\(--color-ink-strong\))(?=[^}]*background: var\(--color-control-surface-soft\))[^}]*\}/
+      /\.blob-footer__toggle,\s*\.blob-footer__native-toggle\s*\{(?=[^}]*border: 1px solid var\(--color-line\))(?=[^}]*color: var\(--color-ink-strong\))(?=[^}]*background: var\(--color-control-surface-soft\))[^}]*\}/
     );
     expect(navigationStyles).not.toMatch(
       /(?:\.blob-footer--expanded\s+\.blob-footer__toggle|\.blob-footer__toggle\[aria-expanded="true"\])\s*\{[^}]*(?:background(?:-color)?|border(?:-color)?|color|box-shadow)\s*:/
