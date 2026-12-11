@@ -132,7 +132,10 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 async function wakeVideoControlsWithPointer(player: Locator) {
-  await player.scrollIntoViewIfNeeded();
+  // A partially visible player can pass scrollIntoViewIfNeeded while its
+  // bottom controls are clipped. Center it before pointer movement so the
+  // subsequent real click does not scroll the player out from under the mouse.
+  await player.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
   await player.hover({ position: { x: 12, y: 12 } });
   await player.hover({ position: { x: 28, y: 12 } });
   await expect(player).toHaveAttribute("data-controls-visible", "true");
