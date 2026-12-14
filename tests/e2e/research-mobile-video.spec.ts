@@ -57,13 +57,25 @@ async function setCue(video: Locator, currentTime: number) {
   }, currentTime);
 }
 
+async function settleDocumentScroll(page: Page) {
+  await page.evaluate(async () => {
+    let previous = window.scrollY;
+    let stableFrames = 0;
+    while (stableFrames < 4) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const current = window.scrollY;
+      stableFrames = current === previous ? stableFrames + 1 : 0;
+      previous = current;
+    }
+  });
+}
+
 async function wakeTouchControls(player: Locator) {
   await settlePageEntryMotion(player.page());
-  // The document uses smooth scrolling. Playwright can return from
-  // scrollIntoViewIfNeeded while WebKit is still moving the page, leaving a
-  // later mouse press and release over different settings rows. Centering
-  // instantly makes this setup complete before interacting with the player.
+  // WebKit can keep moving after scrollIntoView returns. Wait for the document
+  // to stop so a press and release land on the same control.
   await player.evaluate((element) => element.scrollIntoView({ behavior: "instant", block: "center" }));
+  await settleDocumentScroll(player.page());
   if (await player.getAttribute("data-controls-visible") === "true") return;
   await player.evaluate((element) => {
     for (const type of ["pointerdown", "pointerup"] as const) {
@@ -138,7 +150,8 @@ test("@mobile-video fits the active settings view through phone widths and short
   ]) {
     await page.setViewportSize(viewport);
     await wakeTouchControls(player);
-    await player.getByRole("button", { name: "Open video settings" }).click();
+    await player.getByRole("button", { name: "Open video settings" }).click({ scroll: "none" });
+    await expect(settings).toHaveAttribute("data-open", "true");
     await expect(settings).toHaveAttribute("data-view", "root");
     await expectSettingsActiveViewFit(player);
     await expectSettingsFocusGutter(speedRow);
@@ -147,7 +160,8 @@ test("@mobile-video fits the active settings view through phone widths and short
     await expect(back).toBeVisible();
     await expectSettingsActiveViewFit(player);
     await expectSettingsFocusGutter(back);
-    await back.click();
+    await wakeTouchControls(player);
+    await back.click({ scroll: "none" });
     await expect(settings).toHaveAttribute("data-view", "root");
     await expect(speedRow).toBeVisible();
     await expect(speedRow).toBeFocused();
@@ -160,9 +174,9 @@ test("@mobile-video fits the active settings view through phone widths and short
 
   await page.setViewportSize({ height: 844, width: 390 });
   await wakeTouchControls(player);
-  await player.getByRole("button", { name: "Open video settings" }).click();
+  await player.getByRole("button", { name: "Open video settings" }).click({ scroll: "none" });
   await settleSettingsMenu(settings);
-  await settings.getByRole("button", { name: "Open enlarged player" }).click();
+  await settings.getByRole("button", { name: "Open enlarged player" }).click({ scroll: "none" });
   const popup = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });
   const popupPlayer = popup.getByTestId("research-video-player");
   const popupSettings = popupPlayer.getByTestId("video-settings");
@@ -171,7 +185,7 @@ test("@mobile-video fits the active settings view through phone widths and short
   await expect(popup).toBeVisible();
   await settleDialogFrame(popup);
   await wakeTouchControls(popupPlayer);
-  await popupPlayer.getByRole("button", { name: "Open video settings" }).click();
+  await popupPlayer.getByRole("button", { name: "Open video settings" }).click({ scroll: "none" });
   await expectSettingsActiveViewFit(popupPlayer);
   await expectNoDocumentHorizontalOverflow(page);
   await expectSettingsFocusGutter(popupSpeed);
@@ -179,18 +193,19 @@ test("@mobile-video fits the active settings view through phone widths and short
   await expectSettingsActiveViewFit(popupPlayer);
   await expectNoDocumentHorizontalOverflow(page);
   await expectSettingsFocusGutter(popupBack);
-  await popupBack.click();
+  await settleDocumentScroll(page);
+  await popupBack.click({ scroll: "none" });
   await expect(popupSpeed).toBeVisible();
   await expect(popupSpeed).toBeFocused();
   await expectSettingsActiveViewFit(popupPlayer);
   await expectSettingsFocusGutter(popupSpeed);
 
   await rejectContainerFullscreen(popupPlayer);
-  await popupPlayer.getByRole("button", { name: "Enter fullscreen" }).click();
+  await popupPlayer.getByRole("button", { name: "Enter fullscreen" }).click({ scroll: "none" });
   const fullscreen = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video enlarged fullscreen" });
   await expect(fullscreen).toBeVisible();
   await wakeTouchControls(popupPlayer);
-  await popupPlayer.getByRole("button", { name: "Open video settings" }).click();
+  await popupPlayer.getByRole("button", { name: "Open video settings" }).click({ scroll: "none" });
   await expect(popupSettings).toHaveAttribute("data-view", "root");
   await expectSettingsActiveViewFit(popupPlayer);
   await expectNoDocumentHorizontalOverflow(page);
@@ -199,7 +214,8 @@ test("@mobile-video fits the active settings view through phone widths and short
   await expectSettingsActiveViewFit(popupPlayer);
   await expectNoDocumentHorizontalOverflow(page);
   await expectSettingsFocusGutter(popupBack);
-  await popupBack.click();
+  await settleDocumentScroll(page);
+  await popupBack.click({ scroll: "none" });
   await expect(popupSpeed).toBeVisible();
   await expect(popupSpeed).toBeFocused();
   await expectSettingsActiveViewFit(popupPlayer);
@@ -267,10 +283,11 @@ test.describe("touch navigation", () => {
     await settleLayout(page);
     const inline = inlinePlayer(page);
     await inline.evaluate((element) => element.scrollIntoView({ behavior: "smooth", block: "center" }));
+    await settleDocumentScroll(page);
     await inline.tap({ position: { x: 12, y: 12 } });
     await expect(inline).toHaveAttribute("data-controls-visible", "true");
-    await inline.getByRole("button", { name: "Open video settings" }).tap();
-    await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).tap();
+    await inline.getByRole("button", { name: "Open video settings" }).tap({ scroll: "none" });
+    await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).tap({ scroll: "none" });
     await expect(page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" })).toBeVisible();
   });
 });
@@ -282,9 +299,9 @@ test("@mobile-video opens the enlarged player with a mouse after an interrupted 
   const inline = inlinePlayer(page);
   await inline.evaluate((element) => element.scrollIntoView({ behavior: "smooth", block: "center" }));
   await wakeTouchControls(inline);
-  await inline.getByRole("button", { name: "Open video settings" }).click();
+  await inline.getByRole("button", { name: "Open video settings" }).click({ scroll: "none" });
   await settleSettingsMenu(inline.getByTestId("video-settings"));
-  await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click();
+  await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click({ scroll: "none" });
   await expect(page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" })).toBeVisible();
 });
 
@@ -295,9 +312,9 @@ test("@mobile-video animates CytoCV popup captions through a nested native fulls
 
   const inline = inlinePlayer(page);
   await wakeTouchControls(inline);
-  await inline.getByRole("button", { name: "Open video settings" }).click();
+  await inline.getByRole("button", { name: "Open video settings" }).click({ scroll: "none" });
   await settleSettingsMenu(inline.getByTestId("video-settings"));
-  await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click();
+  await inline.getByTestId("video-settings").getByRole("button", { name: "Open enlarged player" }).click({ scroll: "none" });
 
   const popup = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video" });
   const player = popup.getByTestId("research-video-player");

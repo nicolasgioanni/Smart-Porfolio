@@ -136,8 +136,12 @@ async function wakeVideoControlsWithPointer(player: Locator) {
   // bottom controls are clipped. Center it before pointer movement so the
   // subsequent real click does not scroll the player out from under the mouse.
   await player.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
-  await player.hover({ position: { x: 12, y: 12 } });
-  await player.hover({ position: { x: 28, y: 12 } });
+  // Keep the pointer away from the edge as the hovered card settles, then
+  // move it again to wake controls even when it was already over the player.
+  await player.hover({ scroll: "none" });
+  const box = await player.boundingBox();
+  expect(box).not.toBeNull();
+  await player.page().mouse.move(box!.x + box!.width / 2 + 8, box!.y + box!.height / 2);
   await expect(player).toHaveAttribute("data-controls-visible", "true");
   await player.evaluate(async (playerElement) => {
     await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
