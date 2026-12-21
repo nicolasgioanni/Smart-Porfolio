@@ -285,11 +285,11 @@ Validation and quota reservation succeeded but one of the sequential provider re
 
 ### `/api/contact` returns JSON HTTP 429
 
-The application found two active reservations for the normalized address in its rolling 24-hour window. Respect `Retry-After`; do not delete an active production row merely to bypass the policy. A same-submission retry should not consume another slot, so an unexpected 429 on that retry indicates a UUID/address mismatch or reservation-query defect.
+The delivery budget for the address, IP or environment may be exhausted. An edge rule can also return HTTP `429`. Respect `Retry-After` when present and keep the reviewed draft intact. A matching retry reuses its application reservation but can still encounter an edge block. Never delete active rows to bypass a quota.
 
 ### Either endpoint returns an HTML challenge or edge HTTP 429
 
-WAF rate limiting is external Cloudflare configuration, and its live state is unverified by repository tests. Cloudflare custom rate-limit responses require Pro or higher, but plan eligibility alone does not satisfy the prerequisite. On Pro or higher, explicitly configure both endpoint actions with the required JSON response, then verify the live edge status, content type, and body. A Free-plan baseline can rate-limit requests but cannot guarantee the required JSON response, so treat a non-JSON response as a known plan-level compatibility gap and upgrade or use another provider-compatible control. Remove any interactive Managed Challenge from these paths because it violates the client contract and adds an unintended second human-verification step.
+The form handles HTTP `429` even when the edge returns HTML or an empty response. Check the [Free plan profile and rollback guidance](../security/CONTACT_SYSTEM.md#free-plan-burst-protection) against the live dashboard and review aggregate events for shared-IP blocks. Repository tests cannot establish live WAF state. An interactive Managed Challenge on these paths adds an unintended second human-verification step. Keep the visible Turnstile gate and exclude the API paths from interactive challenges.
 
 ## GitHub Actions candidate selection
 
