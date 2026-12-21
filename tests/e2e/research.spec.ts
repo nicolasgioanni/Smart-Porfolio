@@ -132,13 +132,11 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 async function centerVideoForPointer(player: Locator) {
-  await settleDocumentScroll(player.page());
   await player.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
-  await settleDocumentScroll(player.page());
 }
 
 async function wakeVideoControlsWithPointer(player: Locator) {
-  // Center the controls after any prior scroll, before moving the pointer.
+  // Center the controls before moving the pointer.
   await centerVideoForPointer(player);
   // Keep the pointer away from the edge as the hovered card settles, then
   // move it again to wake controls even when it was already over the player.
@@ -1797,6 +1795,7 @@ test.describe("Research showcase", () => {
     const settings = player.getByTestId("video-settings");
     const speedRow = settings.getByRole("button", { name: /^Playback speed:/ });
 
+    await settleDocumentScroll(page);
     await wakeVideoControlsWithPointer(player);
     await expandButton.click({ scroll: "none" });
     await expect(settings).toHaveAttribute("data-open", "true");
@@ -1804,6 +1803,7 @@ test.describe("Research showcase", () => {
       await Promise.all(menu.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
     });
     await centerVideoForPointer(player);
+    await settleDocumentScroll(page);
     await expect(speedRow).toBeVisible();
     await expect(speedRow).toHaveAccessibleName("Playback speed: 1.75x");
     const [gearBox, speedRowBox] = await Promise.all([expandButton.boundingBox(), speedRow.boundingBox()]);
