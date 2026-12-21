@@ -686,13 +686,23 @@ test.describe("Research showcase", () => {
     const projects = await expectResearchProjectsOrEmptyState(page);
     if (!projects) return;
 
-    const clipping = await projects.evaluateAll((cards) =>
-      cards.map((card) => {
+    await settlePageEntryMotion(page);
+    await expect(projects.first()).toBeVisible();
+    const projectCount = await projects.count();
+    expect(projectCount).toBeGreaterThan(0);
+
+    // Select and measure in one browser task to avoid stale element handles.
+    const clipping = await page.evaluate(() =>
+      Array.from(document.querySelectorAll("article.research-project"), (card) => {
         const visual = card.querySelector<HTMLElement>(".research-project__visual");
         if (!visual) throw new Error("Research project is missing its visual column.");
 
         const cardRect = card.getBoundingClientRect();
         const visualRect = visual.getBoundingClientRect();
+        if (!card.isConnected || !visual.isConnected || cardRect.width <= 0 || cardRect.height <= 0 ||
+          visualRect.width <= 0 || visualRect.height <= 0) {
+          throw new Error("Research project and visual column must have connected, nonzero geometry.");
+        }
         const styles = getComputedStyle(visual);
         return {
           card: { left: cardRect.left, right: cardRect.right },
@@ -709,6 +719,7 @@ test.describe("Research showcase", () => {
       })
     );
 
+    expect(clipping).toHaveLength(projectCount);
     for (const project of clipping) {
       expect(project.overflow).toBe("hidden");
       if (project.side === "left") {
