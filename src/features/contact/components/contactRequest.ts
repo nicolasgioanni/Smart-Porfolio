@@ -80,6 +80,11 @@ export async function requestContactApi(
       body,
       signal: controller.signal
     });
+    // Edge rate limits may return HTML or no body; the status is authoritative.
+    if (response.status === 429) {
+      void response.body?.cancel().catch(() => undefined);
+      return { response, result: { error: "rate_limited" } };
+    }
     return { response, result: await readContactApiResult(response, controller.signal) };
   } catch {
     return { result: null };
@@ -87,4 +92,13 @@ export async function requestContactApi(
     window.clearTimeout(timeout);
     if (controllerRef.current === controller) controllerRef.current = undefined;
   }
+}
+
+// Ignore unreasonable or malformed values supplied by intermediaries.
+export function retryAfterSeconds(value: string | null): number | null {
+  if (!value || !value.trim()) return null;
+  const trimmed = value.trim();
+  const httpDate = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+  const seconds = /^\d+$/.test(trimmed) ? Number(trimmed) : httpDate.test(trimmed) ? (Date.parse(trimmed) - Date.now()) / 1000 : NaN;
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 86400) : null;
 }

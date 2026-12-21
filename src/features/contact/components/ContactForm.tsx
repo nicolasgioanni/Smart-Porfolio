@@ -10,7 +10,7 @@ import { useEmailCodeCooldown } from "./useEmailCodeCooldown";
 import { useContactNotifications } from "./useContactNotifications";
 import { TurnstileWidget, type TurnstileStatus } from "@/features/contact/components/TurnstileWidget";
 import { useContactStepTransition } from "./useContactStepTransition";
-import { requestContactApi } from "./contactRequest";
+import { requestContactApi, retryAfterSeconds } from "./contactRequest";
 import { normalizeContactMultilineText } from "@/lib/contact/validation";
 import { siteRoutes } from "@/lib/routing/siteRoutes";
 
@@ -33,12 +33,13 @@ const VERIFY_API_TIMEOUT_MS = 30_000;
 const DELIVERY_API_TIMEOUT_MS = 45_000;
 
 function retryAfterCopy(value: string | null): string {
-  if (!value) return "Try again after the 24-hour limit resets.";
+  const seconds = retryAfterSeconds(value);
+  if (seconds === null) return "Please try again later.";
 
-  const numericSeconds = Number(value);
-  const seconds = Number.isFinite(numericSeconds) ? numericSeconds : (Date.parse(value) - Date.now()) / 1000;
-  if (!Number.isFinite(seconds) || seconds <= 0) return "Try again after the 24-hour limit resets.";
-
+  if (seconds < 60) {
+    const rounded = Math.ceil(seconds);
+    return `Try again in about ${rounded} second${rounded === 1 ? "" : "s"}.`;
+  }
   if (seconds < 3600) {
     const minutes = Math.max(1, Math.ceil(seconds / 60));
     return `Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`;
@@ -395,9 +396,11 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
       if (!mountedRef.current || verificationRequestRef.current !== requestId) return;
       if (!response?.ok || result?.ok !== true) {
         failVerification(
-          result?.error === "verification_failed"
-            ? "The security check was invalid or expired. Run a fresh check to continue."
-            : "Secure verification is temporarily unavailable. Try again or email me directly."
+          result?.error === "rate_limited"
+            ? `Too many verification requests. ${retryAfterCopy(response?.headers.get("Retry-After") ?? null)}`
+            : result?.error === "verification_failed"
+              ? "The security check was invalid or expired. Run a fresh check to continue."
+              : "Secure verification is temporarily unavailable. Try again or email me directly."
         );
         return;
       }
@@ -803,9 +806,10 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
         }
 
         if (result?.error === "rate_limited") {
+          const retryCopy = retryAfterCopy(response?.headers.get("Retry-After") ?? null);
           handlePreDeliveryFailure(
-            `This email address has reached the limit of 2 submissions within 24 hours. ${retryAfterCopy(response?.headers.get("Retry-After") ?? null)} You can edit the address or email me directly.`,
-            `This retry is temporarily rate limited. ${retryAfterCopy(response?.headers.get("Retry-After") ?? null)} Your reviewed details remain locked for a safe retry.`,
+            `Too many requests. ${retryCopy} You can also email me directly.`,
+            `Too many requests. ${retryCopy} Your reviewed details remain locked for a safe retry.`,
             wasPayloadPreviouslyAttempted,
             wasPayloadPreviouslyAttempted
           );

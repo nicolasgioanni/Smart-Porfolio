@@ -103,7 +103,7 @@ Use this checklist with [Contact System](CONTACT_SYSTEM.md), [Security](SECURITY
 
 - Keep repository-enforced origin, body-size, schema, acknowledgment, honeypot, timing, Turnstile, ticket, and idempotency controls enabled.
 - Keep the atomic D1 email, IP, and environment quotas and generic `429` response distinct from the external IP-based WAF control for both endpoints.
-- Configure an external Cloudflare rate-limiting rule for both exact contact paths and review its counting characteristic, threshold, mitigation timeout, and action.
+- Check [Free plan coverage and rollback](CONTACT_SYSTEM.md#free-plan-burst-protection) before configuring an external rate limit. Verify the exact paths, shared-IP threshold, timeout, action and available rule slot. Preserve existing rules.
 - Treat live WAF state as unverified until checked in Cloudflare and through a controlled deployed test.
 - Do not place an interactive Managed Challenge on either JSON endpoint.
 - Do not promise a custom JSON rate-limit block response unless the active Cloudflare plan and selected action support it. Cloudflare documents that feature for Pro plans and higher, not as a Free-plan guarantee.
@@ -113,7 +113,7 @@ Use this checklist with [Contact System](CONTACT_SYSTEM.md), [Security](SECURITY
 
 - Confirm the sealed `out/_headers` contains the release-generated route-specific CSP hashes and reviewed common header and cache rules; see [Security](SECURITY.md#response-headers-and-browser-policy).
 - Keep the static CSP limited to reviewed origins and the Turnstile allowances needed in `script-src`, `connect-src`, and `frame-src`.
-- Confirm static responses receive CSP, Permissions Policy, referrer policy, HSTS, content-type-sniffing, and framing protections.
+- Confirm static responses receive CSP, Permissions Policy, referrer policy, HSTS, content-type-sniffing, and framing protections. Check HSTS on the HTTPS `www` redirect itself before following it. A redirect generated at the edge can bypass Pages headers.
 - Remember that Pages `_headers` rules do not apply to Function-generated responses.
 - Confirm both handlers set `Cache-Control: no-store, max-age=0`, JSON content type, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff` themselves, alongside restrictive CSP, Permissions Policy, HSTS, and frame denial.
 

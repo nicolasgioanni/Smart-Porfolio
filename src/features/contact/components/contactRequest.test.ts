@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readContactApiResult, requestContactApi } from "@/features/contact/components/contactRequest";
+import { readContactApiResult, requestContactApi, retryAfterSeconds } from "@/features/contact/components/contactRequest";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,6 +35,35 @@ describe("contact request transport", () => {
     await expect(
       readContactApiResult(new Response("{}", { headers: { "Content-Length": "16385" } }), signal)
     ).resolves.toBeNull();
+  });
+
+  it.each(["", "<html>rate limited</html>", "{invalid", '{"ok":true}', '{"error":"other"}'])(
+    "normalizes a 429 without trusting its body: %s", async (body) => {
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(body, { status: 429, headers: { "Retry-After": "60" } })));
+      for (const path of ["/api/contact/verify", "/api/contact"] as const) {
+        const reply = await requestContactApi(path, "{}", { current: undefined }, 1000);
+        expect(reply.result).toEqual({ error: "rate_limited" });
+        expect(reply.response?.headers.get("Retry-After")).toBe("60");
+      }
+    }
+  );
+
+  it("bounds retry guidance from untrusted headers", () => {
+    expect(retryAfterSeconds("60")).toBe(60);
+    expect(retryAfterSeconds("99999999999999999999")).toBe(86400);
+    expect(retryAfterSeconds("1.5")).toBeNull();
+    expect(retryAfterSeconds("invalid")).toBeNull();
+    expect(retryAfterSeconds(null)).toBeNull();
+  });
+
+  it("accepts bounded HTTP dates and rejects past or invalid dates", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-09-12T12:00:00Z"));
+    expect(retryAfterSeconds("Sat, 12 Sep 2026 12:00:10 GMT")).toBe(10);
+    expect(retryAfterSeconds("Sat, 12 Sep 2026 11:59:59 GMT")).toBeNull();
+    expect(retryAfterSeconds("Sat, 12 Sep 2026 99:00:00 GMT")).toBeNull();
+    expect(retryAfterSeconds("Sun, 20 Sep 2026 12:00:00 GMT")).toBe(86400);
+    expect(retryAfterSeconds("2026-09-12T12:00:10Z")).toBeNull();
   });
 
   it("aborts a superseded request and posts bounded same-origin JSON", async () => {

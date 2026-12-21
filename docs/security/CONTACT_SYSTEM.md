@@ -149,7 +149,7 @@ Client behavior depends on the response:
 | Code is wrong, expired, or already used | Keep the code step open for another attempt or a fresh code. |
 | Delivery returns `email_verification_required` | Keep the reviewed request locked and ask for fresh inbox proof. Confirmation returns to review for an explicit retry. |
 | Delivery returns `invalid_email` | Return to the editable details step and show the red correction notice. No quota slot or email is created. |
-| Delivery returns `rate_limited` | Keep the form editable and show the red rolling-limit notice. Honor the response's `Retry-After` value. |
+| Delivery returns HTTP `429` | Retain the draft and show retry guidance. Keep the original payload locked if a previous attempt may have reached the provider. Only the visitor can resubmit. |
 | DNS validation is temporarily unavailable | Keep the form editable and show a red retry notice. No quota slot or email is created. |
 | Configuration or quota storage is unavailable | Show a red service failure notice and fail closed without email delivery. |
 | Provider or delivery network failure | Stay on the locked review step and allow a same-payload retry with the current ticket and UUID. |
@@ -205,9 +205,9 @@ The handler checks required Turnstile configuration before origin, media-type, a
 
 Each Siteverify attempt has a 5-second deadline beginning before the request and covering response headers plus streamed JSON parsing. The JSON response is limited to 16 KiB, and the fixed provider request rejects redirects before its secret-bearing body can be forwarded. A network failure, deadline, HTTP `408`, HTTP `429`, HTTP `5xx`, provider `internal-error`, oversized or malformed JSON, or malformed provider response receives one bounded retry of the same token with the same operation UUID. The operation UUID is scoped to that verification operation and is not the submission identity. It is never reused for a new token. Provider configuration, request-contract, and unknown structured errors fail as unavailable without retrying an error that requires operator correction.
 
-A ticket is issued only when the provider response is successful, parses as JSON, contains `success: true`, contains action exactly `portfolio_contact`, reports a hostname in the exact configured allowlist, and returns `cdata` exactly matching the submitted UUID. An invalid or duplicate challenge, or a successful response with an action, hostname, or custom-data mismatch, returns `400 verification_failed`. Exhausted transient failures and provider integration faults return `503 verification_unavailable`. The repository does not inspect `challenge_ts`.
+A ticket is issued only when the provider response is successful, parses as JSON, contains `success: true`, contains action exactly `portfolio_contact`, reports the request hostname (case-insensitive) on the configured allowlist, and returns `cdata` exactly matching the submitted UUID. An invalid or duplicate challenge, or a successful response with an action, hostname, or custom-data mismatch, returns `400 verification_failed`. Exhausted transient failures and provider integration faults return `503 verification_unavailable`. The repository does not inspect `challenge_ts`.
 
-Cloudflare documents Turnstile tokens as single-use, valid for five minutes, and limited to 2,048 characters. See [Turnstile server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/).
+The handler checks the request hostname against the allowlist before calling Siteverify. A token issued for a different allowed host cannot open this form. [Cloudflare documents a five-minute token lifetime and eventual reuse detection](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/). Keep the separate D1 checks for code consumption, request limits and delivery retries.
 
 #### Email code operations
 
@@ -215,14 +215,14 @@ The same endpoint accepts two additional strict JSON shapes. Both require the Tu
 
 | Operation | Required fields besides `operation` | Result |
 | --- | --- | --- |
-| `send_email_code` | `submissionId`, `email` | Checks mail routing and a separate D1 send budget, then emails a single-use code. |
+| `send_email_code` | `submissionId`, `email` | Requires a valid Cloudflare client IP before checking mail routing and a separate D1 send budget, then emails a single-use code. |
 | `verify_email_code` | `submissionId`, `email`, `code` (a string of eight ASCII digits) | Checks expiry, destination, remaining attempts, and the keyed code digest. Success consumes the code and sets an HttpOnly mailbox-proof cookie. |
 
 Codes expire after ten minutes. Three wrong guesses exhaust a challenge. A successful check consumes it even when confirmation requests arrive concurrently. An admitted resend for the same draft replaces the previous challenge and invalidates any earlier proof for that draft. If a response is lost, the visitor can request a fresh code after the cooldown.
 
 Code issuance has a separate D1 budget. Each normalized address may receive one send per minute and five per rolling 24 hours. Each canonical IP may trigger ten sends per hour, and each environment allows 100 per rolling 24 hours. The atomic reservation precedes the mail-provider call and remains counted if that call fails or its outcome is uncertain. A rejected send returns `429 rate_limited` with `Retry-After`. The quota key folds case across the address. Proof binding preserves the mailbox local part, including case and tags, and folds case only in the domain.
 
-Successful confirmation issues a random 256-bit proof in `__Host-portfolio_contact_email_proof`, with `Path=/`, `Secure`, `HttpOnly`, `SameSite=Strict`, and a two-hour lifetime. D1 stores its keyed digest bound to the submission UUID and mailbox. Refreshing the Turnstile ticket preserves an existing valid mailbox proof. Final delivery clears both browser cookies. The same verified draft and locked payload can retry an uncertain provider outcome using the original delivery idempotency keys.
+Successful confirmation issues a random 256-bit proof in `__Host-portfolio_contact_email_proof`, with `Path=/`, `Secure`, `HttpOnly`, `SameSite=Strict`, and a two-hour lifetime. D1 stores its keyed digest bound to the submission UUID and mailbox. Refreshing the Turnstile ticket preserves an existing valid mailbox proof. Final delivery clears both browser cookies. The same verified draft and locked payload can retry an uncertain provider outcome using the original delivery idempotency keys. Concurrent requests can still reach the provider. [Resend deduplicates requests by key for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys). Local tests check the keys, request bodies and D1 accounting independently of provider delivery.
 
 The verification email uses the visitor receipt’s layout, includes a plain-text version and tells an unintended recipient they can ignore it. The server returns only the result of the operation. Names, phone numbers, messages, and acknowledgment fields are first transmitted on final submission.
 
@@ -413,7 +413,15 @@ The live WAF state cannot be verified from this repository. Confirm the deployed
 
 Do not place an interactive Managed Challenge on either JSON endpoint. The form already presents a visible Turnstile gate before contact fields, and an HTML challenge would add a second gate and change the JSON API response contract.
 
-The browser falls back to a generic failure message when an error response is not valid JSON. That fallback does not make an HTML challenge compatible with the endpoint contract.
+### Free plan burst protection
+
+The [operator profile](../../security/contact-rate-limit.json) describes one rule in the zone’s `http_ratelimit` phase. It counts both paths together per IP and Cloudflare data center, across methods and proxied hosts in that zone. More than 30 requests in 10 seconds triggers a 10-second block. This starting threshold leaves room for several visitors sharing an IP. The [offline check](../../scripts/security/contactRateLimit.test.mjs) counts a compressed mix of normal visits, corrections and resends. Real traffic and [Cloudflare enforcement delays](https://developers.cloudflare.com/waf/rate-limiting-rules/) can differ. Keep the D1 quotas in force.
+
+Before enabling the rule, record the existing configuration privately. Check the active plan, the single Free rule slot, other services on the same paths and whether the hostname is proxied. Preserve unrelated rules. The zone cannot protect a separate `pages.dev` hostname. The [future Terraform module](../../infra/modules/edge-controls/main.tf) assumes more entitlements and remains outside this workflow. Deploying the site does not install this profile.
+
+After activation, compare the dashboard settings with the profile and check aggregate event counts for unintended blocks. If legitimate traffic is affected, disable only the newly added rule or restore the previously recorded configuration. Do not send real codes to test the limit.
+
+The browser recognizes HTTP `429` from the status alone at every step. It discards the body, including HTML, and caps positive `Retry-After` guidance at 24 hours. A missing or invalid delay yields generic guidance. The message avoids identifying a specific quota because the edge, address, IP or environment may have triggered it.
 
 Cloudflare documents custom JSON rate-limit block responses as a Pro-plan-or-higher feature. If JSON blocks are required, confirm that the active plan and selected Block action support them. Do not claim a custom JSON edge response on a plan that cannot configure one. See [Cloudflare rate-limit custom responses](https://developers.cloudflare.com/waf/rate-limiting-rules/create-zone-dashboard/#configure-a-custom-response-for-blocked-requests).
 

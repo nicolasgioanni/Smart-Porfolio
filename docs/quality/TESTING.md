@@ -107,9 +107,12 @@ These are unit and integration-style tests with temporary files and injected fet
 
 ## Contact-system coverage
 
+Use mocked providers for all verification and delivery tests. Exercise non-JSON throttling at the gate, code send, code confirmation and final submission. Verify that a code resend revokes prior mailbox proof. The local D1 tests cover atomic state changes without establishing inbox delivery.
+
 | Layer | Authoritative tests | Coverage |
 | --- | --- | --- |
 | Client field validation | `src/features/contact/components/contactFormValidation.test.ts` | Required fields, trimming, control-character rejection, email suffix and Punycode rules, phone, 500-character message boundary, and shared limits |
+| Cloudflare Free rule | `scripts/security/contactRateLimit.test.mjs` | Offline path and field checks plus a shared-IP request budget. Live settings require independent readback. |
 | Client request transport | `src/features/contact/components/contactRequest.test.ts` | Same-origin JSON request shape, 16 KiB response limit, malformed-response handling, and request cancellation |
 | Workers transport | `scripts/contactTransport.integration.test.ts` | Actual local workerd plain/JSON success and every 3xx rejection, with zero destination requests or credential forwarding |
 | IANA snapshot | `scripts/updateContactTlds.test.mjs` | Complete attributed offline suffix set, bounded explicit updater, malformed/oversized input, and no build-time download |

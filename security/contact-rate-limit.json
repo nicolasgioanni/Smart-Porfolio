@@ -1,0 +1,12 @@
+{
+  "ref": "contact_api_free_rate_limit",
+  "description": "Limit requests to both contact endpoints",
+  "expression": "http.request.uri.path in {\"/api/contact/verify\" \"/api/contact\"}",
+  "action": "block",
+  "ratelimit": {
+    "characteristics": ["cf.colo.id", "ip.src"],
+    "period": 10,
+    "requests_per_period": 30,
+    "mitigation_timeout": 10
+  }
+}
