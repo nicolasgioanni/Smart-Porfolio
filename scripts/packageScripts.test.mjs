@@ -73,7 +73,12 @@ describe("package and CI deployment automation", () => {
     expect(packageJson.devDependencies["js-yaml"]).toBeUndefined();
     expect(packageJson.devDependencies["typescript-eslint"]).toBe("8.72.2");
     expect(packageJson.devDependencies.vitest).toBe("5.1.1");
-    expect(packageJson.overrides.vite).toBe("8.2.4");
+    expect(packageJson.devDependencies.parse5).toBe("8.1.1");
+    expect(packageJson.overrides.vite).toBe("8.2.6");
+    const lock = JSON.parse(await readFile(path.join(projectRoot, "package-lock.json"), "utf8"));
+    const semverEntries = Object.entries(lock.packages).filter(([name]) => /(^|\/)node_modules\/semver$/.test(name));
+    expect(semverEntries.length).toBeGreaterThan(0);
+    for (const [, entry] of semverEntries) expect(entry.version).toBe("7.8.6");
     expect(packageJson.overrides["@typescript-eslint/typescript-estree"].minimatch).toBe("11.0.12");
     expect(packageJson.devDependencies["@playwright/test"]).toMatch(/^\^1\./);
     expect(packageJson.scripts["test:footer"]).toBe(
