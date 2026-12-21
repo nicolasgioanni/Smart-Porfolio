@@ -125,7 +125,7 @@ These are unit and integration-style tests with temporary files and injected fet
 
 The Function tests call exported handlers with web-standard `Request` and `Response` objects while mocking Turnstile, DNS, D1, and Resend. They do not execute in a real Workers runtime, cross a WAF rule, use live provider credentials, mutate remote D1, or send production email.
 
-Contact deadline tests wait for the mocked key derivation, D1 batch, or email request to start before advancing the fake clock. This keeps the timeout boundary independent of how quickly the host runs WebCrypto.
+Contact deadline tests wait for the mocked key derivation, D1 batch, or email request to start before advancing the fake clock. Browser email-code tests wait for the rendered resend cooldown before advancing it. This keeps the timeout boundary independent of how quickly the host runs WebCrypto.
 
 The separate transport integration test executes the actual shared transport in local workerd through the Miniflare version pinned alongside Wrangler. Its local provider fixture accepts credential-bearing requests and advertises redirects to an instrumented destination. Both helpers must accept successful exchanges and reject every status from 300 through 399 without a destination request. This catches Workers API incompatibilities that Node mocks miss. It runs in the local priority suite and, in the full CI graph, the unit-integration job; it does not prove live Turnstile, WAF, DNS, or Resend configuration.
 

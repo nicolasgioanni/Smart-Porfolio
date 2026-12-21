@@ -7,6 +7,39 @@ import {
 import { settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { selectThemeWithChooser } from "./themePreference";
 
+async function expectCompletionGeometry(page: Page) {
+  const success = page.locator(".contact-success");
+  await expect(success.locator(".contact-email-fallback")).toHaveCount(0);
+  const geometry = await success.evaluate((root) => {
+    const rect = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+    const check = rect(".contact-success__check");
+    const heading = rect("h2");
+    const counter = rect(".contact-step__counter");
+    const actionsElement = root.querySelector(".contact-success__actions")!;
+    const actions = actionsElement.getBoundingClientRect();
+    const button = rect(".contact-success__actions button");
+    const headerStyle = getComputedStyle(root.querySelector("header")!);
+    const actionsStyle = getComputedStyle(actionsElement);
+    const rootStyle = getComputedStyle(root);
+    return {
+      checkRight: check.right, headingLeft: heading.left,
+      checkCenter: check.y + check.height / 2, headingCenter: heading.y + heading.height / 2,
+      counterBottom: counter.bottom, checkTop: check.top,
+      actionsCenter: actions.x + actions.width / 2, buttonCenter: button.x + button.width / 2,
+      aboveButton: button.top - actions.top, belowButton: actions.bottom - button.bottom,
+      borders: [headerStyle.borderTopWidth, headerStyle.borderBottomWidth, actionsStyle.borderTopWidth,
+        actionsStyle.borderBottomWidth, rootStyle.borderTopWidth, rootStyle.borderBottomWidth]
+    };
+  });
+  expect(geometry.checkRight).toBeLessThanOrEqual(geometry.headingLeft);
+  expect(Math.abs(geometry.checkCenter - geometry.headingCenter)).toBeLessThan(1);
+  expect(geometry.checkTop - geometry.counterBottom).toBeGreaterThanOrEqual(16);
+  expect(Math.abs(geometry.actionsCenter - geometry.buttonCenter)).toBeLessThan(1);
+  expect(geometry.aboveButton).toBeGreaterThanOrEqual(20);
+  expect(geometry.belowButton).toBeGreaterThanOrEqual(20);
+  expect(geometry.borders).toEqual(["0px", "0px", "1px", "0px", "0px", "0px"]);
+}
+
 async function verifyEmail(page: Page) {
   await page.getByRole("button", { name: "Send verification code", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Verify your email" })).toBeFocused();
@@ -448,6 +481,7 @@ test("preserves semantic colors, hover reading, and long success messages in eve
   const completion = page.getByRole("heading", { name: "Thanks for reaching out" });
   await expect(completion).toBeFocused();
   await expect(page.locator(".contact-success__check")).toHaveAttribute("aria-hidden", "true");
+  await expectCompletionGeometry(page);
   const stack = page.getByRole("region", { name: "Contact notifications" });
   await expect(stack.locator(".contact-notice")).toHaveCount(2);
   const success = stack.locator('[data-tone="success"]');
@@ -456,6 +490,7 @@ test("preserves semantic colors, hover reading, and long success messages in eve
     await completion.focus();
     await selectThemeWithChooser(page, theme);
     await page.keyboard.press("Escape");
+    await expectCompletionGeometry(page);
     const colors = await stack.locator(".contact-notice").evaluateAll((cards) => cards.map((card) => ({
       tone: (card as HTMLElement).dataset.tone,
       rgb: getComputedStyle(card).color.match(/\d+/g)!.map(Number)
@@ -577,6 +612,7 @@ test("keeps the contact gate, form validation, recovery, and delivery flow in th
   await page.getByRole("button", { name: "Send request" }).press("Enter");
 
   await expect(page.getByRole("heading", { level: 2, name: "Thanks for reaching out" })).toBeVisible();
+  await expectCompletionGeometry(page);
   await expect(page.getByRole("status")).toContainText("Form submitted successfully");
   await page.locator('.contact-notice[data-tone="success"] button').press("Enter");
   await expect(page.locator('.contact-notice[data-tone="success"]')).toHaveCount(0);
@@ -591,6 +627,11 @@ test("keeps the contact gate, form validation, recovery, and delivery flow in th
     legalConsent: true,
     message: "I would like to discuss a professional opportunity."
   });
+  await page.getByRole("heading", { name: "Thanks for reaching out" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Send another message" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Verify before continuing" })).toBeVisible();
   expectNoBrowserConsoleIssues(page);
 });
 
@@ -617,16 +658,21 @@ test("resumes an outstanding email challenge and submits steps with Enter", asyn
   await page.getByRole("button", { name: "Enter code" }).click();
   await expect(page.getByRole("heading", { name: "Verify your email" })).toBeVisible();
   expect(sends).toBe(1);
+  await expect(page.getByText(/You can request another code in \d+ seconds/)).toBeVisible();
   await page.clock.fastForward(61_000);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Enter code" }).click();
   expect(sends).toBe(1);
   await page.getByRole("button", { name: "Resend code" }).click();
   await expect.poll(() => sends).toBe(2);
+  await expect(page.getByText(/You can request another code in \d+ seconds/)).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByLabel("Email address").fill("another@example.com");
   await page.getByLabel("Email address").press("Enter");
   await expect.poll(() => sends).toBe(3);
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeFocused();
+  await expect(page.getByText(/You can request another code in \d+ seconds/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resend code" })).toBeDisabled();
   await page.clock.fastForward(10 * 60_000);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.getByRole("button", { name: "Send verification code" }).click();
