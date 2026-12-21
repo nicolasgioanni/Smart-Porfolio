@@ -24,3 +24,17 @@ export async function settlePageEntryMotion(page: Page) {
     await Promise.all(pageEntryAnimations.map((animation) => animation.finished.catch(() => undefined)));
   });
 }
+
+/** Waits until document scrolling has stopped before targeting positioned controls. */
+export async function settleDocumentScroll(page: Page) {
+  await page.evaluate(async () => {
+    let previous = window.scrollY;
+    let stableFrames = 0;
+    while (stableFrames < 4) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const current = window.scrollY;
+      stableFrames = current === previous ? stableFrames + 1 : 0;
+      previous = current;
+    }
+  });
+}
