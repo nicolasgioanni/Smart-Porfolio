@@ -6,6 +6,7 @@ import { selectHomeContent } from "../../src/features/home/content/selectHomeCon
 import { captureBrowserConsole, expectNoBrowserConsoleIssues } from "./browserConsole";
 import { readGeneratedPortfolioContent } from "./generatedContent";
 import { reloadWithStoredTheme } from "./themePreference";
+import { settleLayout, settlePageEntryMotion } from "./settleLayout";
 
 const mobileWidths = [320, 390, 768] as const;
 const viewportHeight = 844;
@@ -1224,11 +1225,18 @@ test("animates the profile preview from its trigger and returns focus", async ({
 test("press feedback keeps the hit target stable and respects reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+  await settleLayout(page);
+  await settlePageEntryMotion(page);
   const link = page.getByRole("link", { name: "View Projects", exact: true });
-  await link.hover();
-  await link.evaluate(async (element) => {
-    await Promise.all(element.getAnimations().map((animation) => animation.finished));
-  });
+  await link.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+  const pointAtLink = async () => {
+    await link.hover({ scroll: "none" });
+    await link.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    });
+    await expect.poll(() => link.evaluate((element) => element.matches(":hover"))).toBe(true);
+  };
+  await pointAtLink();
   const hitTarget = () => link.evaluate((element) => ({
     width: element.clientWidth,
     height: element.clientHeight,
@@ -1247,7 +1255,7 @@ test("press feedback keeps the hit target stable and respects reduced motion", a
   await expect.poll(pressScale).toBe(1);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await link.hover();
+  await pointAtLink();
   await page.mouse.down();
   expect(await pressScale()).toBe(1);
   await page.mouse.move(0, 0);
