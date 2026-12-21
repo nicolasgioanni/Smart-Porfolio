@@ -45,7 +45,7 @@ function codeqlReportProblems(job) {
   const steps = job?.steps;
   const analyze = stepIndex(steps, (step) => step?.id === "analyze" &&
     step.uses?.startsWith("github/codeql-action/analyze@") && step.with?.upload === "never" &&
-    step.with?.output === "${{ runner.temp }}/smart-portfolio-codeql-sarif");
+    step.with?.["upload-database"] === false && step.with?.output === "${{ runner.temp }}/smart-portfolio-codeql-sarif");
   const validate = stepIndex(steps, (step) => step?.env?.SARIF_OUTPUT === "${{ steps.analyze.outputs.sarif-output }}" &&
     typeof step.run === "string" && step.run.includes('node scripts/security/checkSarif.mjs "${sarif_files[0]}"'));
   const receipt = stepIndex(steps, (step) => step?.run === "node scripts/ci/run.mjs source-receipt");

@@ -791,6 +791,7 @@ jobs:
           category: /language:javascript-typescript
           output: ${{ runner.temp }}/smart-portfolio-codeql-sarif
           upload: never
+          upload-database: false
       - name: Fail closed for malformed SARIF, scanner errors, or security findings
         shell: bash
         env:

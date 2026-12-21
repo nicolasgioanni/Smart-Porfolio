@@ -288,7 +288,7 @@ describe("package and CI deployment automation", () => {
       }
     }
     expect(workflow.jobs.codeql.steps.find((step) => step.uses?.startsWith("github/codeql-action/init@")).with).toMatchObject({ "build-mode": "none", queries: "security-extended" });
-    expect(workflow.jobs.codeql.steps.find((step) => step.uses?.startsWith("github/codeql-action/analyze@")).with.upload).toBe("never");
+    expect(workflow.jobs.codeql.steps.find((step) => step.uses?.startsWith("github/codeql-action/analyze@")).with).toMatchObject({ upload: "never", "upload-database": false });
     const codeqlInit = workflow.jobs.codeql.steps.filter((step) => step.uses?.startsWith("github/codeql-action/init@"));
     const codeqlAnalyze = workflow.jobs.codeql.steps.filter((step) => step.uses?.startsWith("github/codeql-action/analyze@"));
     expect(codeqlInit).toHaveLength(1);
