@@ -917,7 +917,30 @@
   }
 }
 
+.contact-wizard:has(.contact-success) {
+  min-height: 0;
+}
+
+.contact-success__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  min-width: 0;
+}
+
+.contact-success__title h2 {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.contact-success__actions {
+  justify-content: center;
+  padding-block: var(--space-6);
+}
+
 .contact-success__check {
+  flex: 0 0 3rem;
   width: 3rem;
   height: 3rem;
   fill: none;

@@ -888,11 +888,13 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
         <div className="contact-success">
           <header className="contact-step__heading">
             <p className="contact-step__counter">Request complete</p>
-            <svg aria-hidden="true" className="contact-success__check" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" /><path d="m14 24 7 7 13-14" /></svg>
-            <h2 ref={successHeadingRef} tabIndex={-1}>Thanks for reaching out</h2>
+            <div className="contact-success__title">
+              <svg aria-hidden="true" className="contact-success__check" viewBox="0 0 48 48"><circle cx="24" cy="24" r="22" /><path d="m14 24 7 7 13-14" /></svg>
+              <h2 ref={successHeadingRef} tabIndex={-1}>Thanks for reaching out</h2>
+            </div>
             <p>Your request has been submitted. You can start a separate request whenever you are ready.</p>
           </header>
-          <div className="contact-step__actions contact-step__actions--end">
+          <div className="contact-step__actions contact-success__actions">
             <button
               className="contact-action contact-action--primary glass-button glass-button--primary hover-base-1 hover-base-1--solid"
               onClick={beginAnotherRequest}
@@ -901,9 +903,6 @@ export function ContactForm({ contactEmail, turnstileSiteKey }: { contactEmail: 
               Send another message
             </button>
           </div>
-          <p className="contact-email-fallback">
-            Need another option? <SmartLink href={mailtoHref}>Email {contactEmail}</SmartLink>
-          </p>
         </div>
       ) : (
         <form

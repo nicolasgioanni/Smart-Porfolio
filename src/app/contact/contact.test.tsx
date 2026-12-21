@@ -514,6 +514,7 @@ describe("contact route", () => {
     expect(screen.getByRole("heading", { name: "Thanks for reaching out" })).toHaveFocus();
     expect(screen.getByRole("heading", { level: 2, name: "Thanks for reaching out" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send another message" })).toBeEnabled();
+    expect(screen.queryByText(/Need another option/)).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByTestId("turnstile-mock")).not.toBeInTheDocument();
   });
