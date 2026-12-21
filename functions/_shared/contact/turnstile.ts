@@ -29,6 +29,9 @@ export async function verifyTurnstile(
   const allowedHostnames = parseHostnames(env.TURNSTILE_ALLOWED_HOSTNAMES);
   if (!secret || allowedHostnames.length === 0) return { kind: "unavailable" };
 
+  const requestHostname = new URL(request.url).hostname.toLowerCase();
+  if (!allowedHostnames.includes(requestHostname)) return { kind: "rejected" };
+
   let operationId: string;
   try {
     operationId = crypto.randomUUID();
@@ -60,7 +63,7 @@ export async function verifyTurnstile(
         requestInit,
         TURNSTILE_TIMEOUT_MS,
         TURNSTILE_MAX_RESPONSE_BYTES,
-        (response, readJson) => classifyTurnstileAttempt(response, readJson, payload.submissionId, allowedHostnames),
+        (response, readJson) => classifyTurnstileAttempt(response, readJson, payload.submissionId, requestHostname),
         operationDeadline
       )) ?? { kind: "transient" as const };
     if (operationDeadline?.isExpired()) return { kind: "unavailable" };
@@ -74,7 +77,7 @@ async function classifyTurnstileAttempt(
   response: Response,
   readJson: ReadJsonResponse,
   submissionId: string,
-  allowedHostnames: string[]
+  requestHostname: string
 ): Promise<TurnstileAttemptResult> {
   if (!response.ok) {
     return response.status === 408 || response.status === 429 || response.status >= 500
@@ -94,7 +97,7 @@ async function classifyTurnstileAttempt(
   if (turnstileResult.success === true) {
     return turnstileResult.action === CONTACT_ACTION &&
       typeof turnstileResult.hostname === "string" &&
-      allowedHostnames.includes(turnstileResult.hostname.trim().toLowerCase()) &&
+      turnstileResult.hostname.toLowerCase() === requestHostname &&
       turnstileResult.cdata === submissionId
       ? { kind: "valid" }
       : { kind: "rejected" };

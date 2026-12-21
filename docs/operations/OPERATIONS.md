@@ -169,7 +169,7 @@ Use only an owned test mailbox and non-sensitive fixture text. In preview first,
 
 1. Inspect Resend logs and the suppression list for earlier visitor-confirmation attempts before assuming the old template failed to generate a second message.
 2. Complete the visible gate, allow its automatic transition or use Continue, request a code at the controlled mailbox, enter it, write a message, and check both acknowledgments, then select Send request once.
-3. Confirm the standalone green completion view includes the entered address and offers <em>Send another message</em>.
+3. Confirm the success notification includes the entered address. The completion card should focus the heading beside the check mark, show one divider and center <em>Send another message</em> below it. The email fallback returns when the form restarts.
 4. Confirm Resend accepted the visitor confirmation before the owner notification and recorded the expected separate idempotency keys.
 5. Inspect the verification email and both final messages in HTML and plain text. Confirm the visitor copy contains no submitted fields, includes correction instructions and absolute Privacy and Terms links, and that the owner notification has the expected reply-to and compact summary.
 6. Select <em>Send another message</em>, complete the new gate, then submit a second fresh request with the same normalized address. Confirm it receives a new submission UUID and Turnstile token and succeeds.
@@ -183,9 +183,8 @@ Resend API acceptance is not proof of mailbox delivery. Confirm receipt or provi
 Repository checks cannot prove these controls. The live WAF state is unverified until an operator checks the active account and exercises the edge response. Confirm in the provider dashboards:
 
 - Both contact endpoints are covered by the intended WAF rate limit.
-- The active plan supports the required response behavior. Cloudflare custom rate-limit responses require Pro or higher, but plan eligibility alone does not satisfy the prerequisite.
-- On Pro or higher, both endpoint actions are explicitly configured to return the required JSON rather than an interactive challenge, and a live edge check verifies the response status, content type, and body.
-- On Free, record that the baseline rate limit cannot guarantee the JSON API contract, then upgrade or use another provider-compatible control before treating the prerequisite as satisfied.
+- Compare the active plan, rule scope, threshold, duration and action against the [reviewed profile](../security/CONTACT_SYSTEM.md#free-plan-burst-protection). Avoid interactive challenges on API routes. Check for unrelated rules before making changes.
+- Record dashboard configuration and observed enforcement separately. A standard edge block may return HTTP `429` with HTML or no body. The form handles either, while the Functions still return JSON. Use aggregate events or an authorized controlled check to assess blocking and shared-IP impact.
 - Production and preview secrets are present in the correct environments.
 - Production and preview `CONTACT_RATE_LIMIT_DB` bindings point to distinct non-placeholder IDs and report the expected migration as applied.
 - Turnstile hostname restrictions match each environment.

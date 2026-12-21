@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { retryAfterSeconds } from "./contactRequest";
 
 export function useEmailCodeCooldown(active: boolean) {
   const [deadline, setDeadline] = useState(0);
@@ -20,9 +21,8 @@ export function useEmailCodeCooldown(active: boolean) {
   }, [active, deadline]);
 
   function start(value: string | null) {
-    const numeric = value ? Number(value) : 0;
-    const seconds = value && !Number.isFinite(numeric) ? (Date.parse(value) - Date.now()) / 1000 : numeric;
-    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    const seconds = retryAfterSeconds(value);
+    if (seconds === null) return;
     const nextDeadline = Date.now() + seconds * 1000;
     deadlineRef.current = nextDeadline;
     setDeadline(nextDeadline);

@@ -2,7 +2,6 @@ import { isValidEmail } from "../../../src/lib/contact/validation";
 import type { ContactEnv } from "./contracts";
 import { digest, mailbox, normalizedEmail, randomCode, randomProof } from "./emailVerificationCrypto";
 import { bounded, createCodeReservationStatements, createConfirmationStatements, PROOF_LIFETIME, row } from "./emailVerificationPersistence";
-import { canonicalizeIp } from "./reservation";
 import type { Deadline } from "./transport";
 import { isPlainObject } from "./values";
 import { createVerificationEmailMessage, sendResendEmail } from "./delivery";
@@ -41,14 +40,13 @@ export function parseEmailOperation(value: unknown): EmailOperation | undefined 
 export async function sendEmailCode(
   payload: Extract<EmailOperation, { operation: "send_email_code" }>,
   env: ContactEnv,
-  ip: string | undefined,
+  canonicalIp: string,
   operationDeadline?: Deadline
 ): Promise<SendResult> {
   try {
     const secret = env.TURNSTILE_SECRET_KEY?.trim();
     const db = env.CONTACT_RATE_LIMIT_DB;
-    const canonicalIp = canonicalizeIp(ip);
-    if (!secret || !db || !canonicalIp || !env.RESEND_API_KEY?.trim() || !env.CONTACT_FROM_EMAIL?.trim() || !env.CONTACT_REPLY_TO_EMAIL?.trim()) return { kind: "unavailable" };
+    if (!secret || !db || !env.RESEND_API_KEY?.trim() || !env.CONTACT_FROM_EMAIL?.trim() || !env.CONTACT_REPLY_TO_EMAIL?.trim()) return { kind: "unavailable" };
     const code = randomCode();
     const eventId = crypto.randomUUID();
     const now = Math.floor(Date.now() / 1000);

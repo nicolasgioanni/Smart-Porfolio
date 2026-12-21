@@ -762,6 +762,53 @@ describe("ResearchVideoPreview", () => {
     }
   });
 
+  it("keeps keyboard speed settings open through a delayed inert-root blur", async () => {
+    const { container } = render(<ResearchVideoPreview poster={graphicalAbstract} title="Example Research" video={video} />);
+    const playerRoot = getInlinePlayer(container);
+    revealPlayerControls(playerRoot);
+    fireEvent.click(screen.getByRole("button", { name: "Open video settings" }));
+    const settings = screen.getByRole("group", { name: "Video settings" });
+    const speedRoot = within(settings).getByRole("button", { name: "Playback speed: 1x" });
+    const speedRange = settings.querySelector<HTMLInputElement>('input[aria-label="Playback speed"]')!;
+    speedRoot.focus();
+    fireEvent.keyDown(speedRoot, { key: "Enter" });
+    const focus = speedRange.focus.bind(speedRange);
+    const focusSpy = vi.spyOn(speedRange, "focus").mockImplementation(() => {
+      speedRoot.blur();
+      queueMicrotask(focus);
+    });
+    await act(async () => fireEvent.click(speedRoot));
+    focusSpy.mockRestore();
+    expect(settings).toHaveAttribute("data-open", "true");
+    expect(settings).toHaveAttribute("data-view", "speeds");
+    expect(within(settings).getByRole("button", { name: "Back to video settings" })).toBeVisible();
+    expect(speedRange).toHaveFocus();
+    await act(async () => { speedRange.blur(); });
+    expect(settings).toHaveAttribute("data-open", "false");
+  });
+
+  it("still dismisses pointer-open speed settings after a delayed root blur", async () => {
+    const { container } = render(<ResearchVideoPreview poster={graphicalAbstract} title="Example Research" video={video} />);
+    const playerRoot = getInlinePlayer(container);
+    revealPlayerControls(playerRoot);
+    fireEvent.click(screen.getByRole("button", { name: "Open video settings" }));
+    const settings = screen.getByTestId("video-settings");
+    const speedRoot = within(settings).getByRole("button", { name: "Playback speed: 1x" });
+    const speedRange = settings.querySelector<HTMLInputElement>('input[aria-label="Playback speed"]')!;
+    const focus = speedRange.focus.bind(speedRange);
+    const focusSpy = vi.spyOn(speedRange, "focus").mockImplementation(() => {
+      fireEvent.blur(speedRoot);
+      queueMicrotask(focus);
+    });
+    await act(async () => fireEvent.click(speedRoot));
+    focusSpy.mockRestore();
+    expect(settings).toHaveAttribute("data-open", "true");
+    expect(speedRange).toHaveFocus();
+    fireEvent.pointerLeave(playerRoot, { pointerType: "mouse" });
+    fireEvent.pointerMove(document.body, { clientX: 500, clientY: 500, pointerType: "mouse" });
+    await waitFor(() => expect(settings).toHaveAttribute("data-open", "false"));
+  });
+
   it("keeps a pointer-open settings root available for its enlarged-view action after submenu Escape", async () => {
     const { container } = render(<ResearchVideoPreview poster={graphicalAbstract} title="Example Research" video={video} />);
     const playerRoot = getInlinePlayer(container);

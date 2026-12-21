@@ -2,6 +2,7 @@ import { hasRequiredEmailCodeDeliveryConfiguration, hasRequiredEmailVerification
 import type { ContactEnv } from "./contracts";
 import { validateEmailDomain } from "./dns";
 import { parseEmailOperation, sendEmailCode, serializeEmailProofCookie, verifyEmailCode } from "./emailVerification";
+import { canonicalizeIp } from "./reservation";
 import { jsonResponse } from "./request";
 import { hasValidContactTicket } from "./ticket";
 import type { Deadline } from "./transport";
@@ -24,10 +25,12 @@ export async function handleEmailVerificationOperation(
   if (!ticketIsValid) return jsonResponse(401, { ok: false, error: "verification_required" });
 
   if (payload.operation === "send_email_code") {
+    const ip = canonicalizeIp(request.headers.get("CF-Connecting-IP") ?? undefined);
+    if (!ip) return jsonResponse(503, { ok: false, error: "service_unavailable" });
     const domain = await validateEmailDomain(payload.email, deadline);
     if (domain.kind === "invalid") return jsonResponse(422, { ok: false, error: "invalid_email" });
     if (domain.kind === "unavailable") return jsonResponse(503, { ok: false, error: "email_validation_unavailable" });
-    const result = await sendEmailCode(payload, env, request.headers.get("CF-Connecting-IP") ?? undefined, deadline);
+    const result = await sendEmailCode(payload, env, ip, deadline);
     if (result.kind === "unavailable") return jsonResponse(503, { ok: false, error: "service_unavailable" });
     if (result.kind === "delivery-failed") return jsonResponse(502, { ok: false, error: "delivery_failed" });
     if (result.kind === "limited") return jsonResponse(429, { ok: false, error: "rate_limited" }, { "Retry-After": String(result.retryAfter) });

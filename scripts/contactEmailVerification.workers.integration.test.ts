@@ -224,6 +224,20 @@ describe("email verification in workerd with local D1", () => {
     expect(await messages()).toHaveLength(2);
   });
 
+  it("invalidates an issued proof on resend and accepts only the new proof", async () => {
+    const signed = await ticket();
+    expect((await send(signed)).status).toBe(200);
+    const checked = await post("/api/contact/verify", verifyBody(await latestCode()), signed);
+    const oldProof = checked.headers.get("Set-Cookie")!.split(";", 1)[0];
+    await db.prepare("UPDATE contact_email_code_events SET sent_at = sent_at - 61").run();
+    expect((await send(signed)).status).toBe(200);
+    expect((await post("/api/contact", delivery(), `${signed}; ${oldProof}`)).status).toBe(401);
+    const refreshed = await post("/api/contact/verify", verifyBody(await latestCode()), signed);
+    expect(refreshed.status).toBe(200);
+    const proof = refreshed.headers.get("Set-Cookie")!.split(";", 1)[0];
+    expect((await post("/api/contact", delivery(), `${signed}; ${proof}`)).status).toBe(200);
+  });
+
   it("enforces the rolling email cap even when the cooldown has elapsed", async () => {
     const signed = await ticket();
     for (let count = 0; count < 5; count++) {
@@ -283,6 +297,26 @@ describe("email verification in workerd with local D1", () => {
     expect(calls[0]).toEqual(calls[2]);
     expect(calls[1]).toEqual(calls[3]);
     expect(calls[0].key).not.toEqual(calls[1].key);
+    expect((await db.prepare("SELECT COUNT(*) AS count FROM contact_rate_reservations").first())?.count).toBe(1);
+  });
+
+  it("keeps duplicate submissions on the same provider idempotency keys", async () => {
+    const signed = await ticket();
+    await send(signed);
+    const checked = await post("/api/contact/verify", verifyBody(await latestCode()), signed);
+    const proof = checked.headers.get("Set-Cookie")!.split(";", 1)[0];
+    const payload = delivery();
+    const responses = await Promise.all([post("/api/contact", payload, `${signed}; ${proof}`), post("/api/contact", payload, `${signed}; ${proof}`)]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    const calls = (await messages()).slice(1);
+    expect(calls).toHaveLength(4);
+    const keys = new Set(calls.map((call) => call.key));
+    expect(keys.size).toBe(2);
+    for (const key of keys) {
+      const matching = calls.filter((call) => call.key === key);
+      expect(matching).toHaveLength(2);
+      expect(matching[0]).toEqual(matching[1]);
+    }
     expect((await db.prepare("SELECT COUNT(*) AS count FROM contact_rate_reservations").first())?.count).toBe(1);
   });
 

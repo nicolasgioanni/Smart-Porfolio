@@ -403,9 +403,12 @@ export function ResearchVideoPlayer({
 
   useLayoutEffect(() => {
     if (settingsView !== "speeds" || !focusSpeedMenuRef.current) return;
-    focusSpeedMenuRef.current = false;
     suppressSettingsFocusRef.current = true;
     speedRangeRef.current?.focus();
+    // Keep the forward handoff alive through a delayed blur from the inert root.
+    queueMicrotask(() => {
+      focusSpeedMenuRef.current = false;
+    });
   }, [settingsView]);
 
   useEffect(() => {
@@ -1029,6 +1032,7 @@ export function ResearchVideoPlayer({
         element instanceof Element && Boolean(element.closest(".research-video-player__settings"));
       const focusWithinSound = isWithinSound(activeElement) || isWithinSound(nextFocusTarget);
       const focusWithinSettings = isWithinSettings(activeElement) || isWithinSettings(nextFocusTarget);
+      if (focusSpeedMenuRef.current) return;
       if (restoreSpeedMenuFocusRef.current) {
         setSettingsPinned(true);
         setKeyboardFocusWithin(true);

@@ -685,3 +685,55 @@ test("resumes an outstanding email challenge and submits steps with Enter", asyn
   await message.pressSequentially("Second line");
   await expect(message).toHaveValue("First line\nSecond line");
 });
+
+test("recovers from edge rate limits throughout contact without losing the draft", async ({ page }) => {
+  const attempts: Record<string, number> = {};
+  await page.route("**/api/contact/verify", async (route) => {
+    const operation = route.request().postDataJSON().operation ?? "turnstile";
+    attempts[operation] = (attempts[operation] ?? 0) + 1;
+    if (attempts[operation] === 1) {
+      await route.fulfill({ status: 429, headers: { "Retry-After": operation === "turnstile" ? "10" : operation === "send_email_code" ? "20" : "30" }, contentType: "text/html", body: "<html>untrusted edge response</html>" });
+    } else {
+      await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+    }
+  });
+  const payloads: string[] = [];
+  await page.route("**/api/contact", async (route) => {
+    payloads.push(route.request().postData()!);
+    await route.fulfill(payloads.length === 1
+      ? { status: 503, body: "" }
+      : payloads.length === 2 ? { status: 429, body: "" }
+        : { status: 200, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await page.goto("/contact");
+  await page.getByRole("button", { name: "Complete test security check" }).press("Enter");
+  await expect(page.locator(".contact-notice").filter({ hasText: "10 seconds" })).toBeVisible();
+  await page.getByRole("button", { name: "Try security check again" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Verify before continuing" })).toBeFocused();
+  await page.getByRole("button", { name: "Complete test security check" }).press("Enter");
+  await page.getByLabel("First name").fill("Avery");
+  await page.getByLabel("Last name").fill("Nguyen");
+  await page.getByLabel("Last name").press("Enter");
+  await page.getByLabel("Email address").fill("avery@example.com");
+  await page.getByRole("button", { name: "Send verification code" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Verify your email" })).toBeFocused();
+  await expect(page.locator(".contact-notice").filter({ hasText: "20 seconds" })).toBeVisible();
+  await page.getByLabel("Verification code").fill("12345678");
+  await page.getByRole("button", { name: "Verify code" }).press("Enter");
+  await expect(page.locator(".contact-notice").filter({ hasText: "30 seconds" })).toBeVisible();
+  await page.getByRole("button", { name: "Verify code" }).press("Enter");
+  await page.getByRole("textbox", { name: /^Message/ }).fill("A preserved draft message.");
+  await page.getByRole("button", { name: "Review" }).press("Enter");
+  await page.getByRole("checkbox").nth(0).check();
+  await page.getByRole("checkbox").nth(1).check();
+  await page.getByRole("button", { name: "Send request" }).press("Enter");
+  await expect(page.locator(".contact-notice").filter({ hasText: "could not confirm the delivery status" })).toBeVisible();
+  await page.getByRole("button", { name: "Send request" }).press("Enter");
+  await expect(page.locator(".contact-notice").filter({ hasText: "Too many requests. Please try again later. Your reviewed details remain locked for a safe retry." })).toBeVisible();
+  await expect(page.getByText("A preserved draft message.")).toBeVisible();
+  expect(payloads).toHaveLength(2);
+  await page.getByRole("button", { name: "Send request" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Thanks for reaching out" })).toBeVisible();
+  expect(payloads).toHaveLength(3);
+  expect(new Set(payloads).size).toBe(1);
+});

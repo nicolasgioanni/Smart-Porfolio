@@ -362,7 +362,7 @@ test("@mobile-video keeps fullscreen fallback controls opaque in every palette a
     await expect(player.getByTestId("research-video-captions")).toContainText("This red image shows the cell contour");
     await wakeTouchControls(player);
     await rejectContainerFullscreen(player);
-    await player.getByRole("button", { name: "Enter fullscreen" }).click();
+    await player.getByRole("button", { name: "Enter fullscreen" }).click({ scroll: "none" });
 
     const fullscreen = page.getByRole("dialog", { exact: true, name: "CytoCV supplementary workflow video fullscreen" });
     await expect(fullscreen).toBeVisible();
