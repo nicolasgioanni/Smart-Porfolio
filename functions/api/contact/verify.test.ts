@@ -6,6 +6,7 @@ import {
   MAX_REQUEST_BYTES,
   hasValidContactTicket,
   readJsonBody,
+  verifyTurnstile,
   type ContactEnv
 } from "../../_shared/contact";
 import { oversizedJsonResponse, stalledJsonResponse } from "../../testSupport/streams";
@@ -69,6 +70,31 @@ afterEach(() => {
 });
 
 describe("Cloudflare contact verification function", () => {
+  it("rejects an unallowlisted target before contacting Turnstile", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await verifyTurnstile(validPayload(), new Request("https://other.example/api/contact/verify"), env);
+    expect(result.kind).toBe("rejected");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects absent or invalid trusted IP before DNS for email code sends", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(successfulTurnstile());
+    vi.stubGlobal("fetch", fetchMock);
+    const ticketResponse = await invoke(requestFor(validPayload()));
+    const cookie = ticketResponse.headers.get("Set-Cookie")!.split(";", 1)[0];
+    fetchMock.mockClear();
+    const deliveryEnv = { ...env, RESEND_API_KEY: "fixture", CONTACT_FROM_EMAIL: "noreply@example.com", CONTACT_REPLY_TO_EMAIL: "reply@example.com", CONTACT_RATE_LIMIT_DB: { prepare: vi.fn(), batch: vi.fn() } };
+    for (const ip of [undefined, "invalid", "203.0.113.10, 203.0.113.11"]) {
+      const headers: Record<string, string> = { Cookie: cookie };
+      if (ip !== undefined) headers["CF-Connecting-IP"] = ip;
+      const response = await invoke(requestFor({ operation: "send_email_code", submissionId, email: "person@example.com" }, { headers }), deliveryEnv);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ ok: false, error: "service_unavailable" });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("allows POST only and returns non-cacheable generic responses", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -233,6 +259,7 @@ describe("Cloudflare contact verification function", () => {
     ["invalid token", { success: false, "error-codes": ["invalid-input-response"] }],
     ["duplicate token", { success: false, "error-codes": ["timeout-or-duplicate"] }],
     ["wrong action", { success: true, hostname: "nicolasmgioanni.dev", action: "other_action", cdata: submissionId }],
+    ["another allowlisted hostname", { success: true, hostname: "www.nicolasmgioanni.dev", action: CONTACT_ACTION, cdata: submissionId }],
     ["wrong hostname", { success: true, hostname: "attacker.example", action: CONTACT_ACTION, cdata: submissionId }],
     ["missing custom data", { success: true, hostname: "nicolasmgioanni.dev", action: CONTACT_ACTION }],
     ["mismatched custom data", { success: true, hostname: "nicolasmgioanni.dev", action: CONTACT_ACTION, cdata: "other-id" }]
