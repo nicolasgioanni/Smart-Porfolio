@@ -26,7 +26,7 @@ function workflow() {
     ] },
     ...Object.fromEntries([...securityJobs, "dependency-review"].map((name) => [name, { needs: "resolve-candidate" }])),
     codeql: { needs: "resolve-candidate", steps: [
-      { id: "analyze", uses: "github/codeql-action/analyze@pin", with: { upload: "never", output: "${{ runner.temp }}/smart-portfolio-codeql-sarif" } },
+      { id: "analyze", uses: "github/codeql-action/analyze@pin", with: { upload: "never", "upload-database": false, output: "${{ runner.temp }}/smart-portfolio-codeql-sarif" } },
       { env: { SARIF_OUTPUT: "${{ steps.analyze.outputs.sarif-output }}" }, run: 'node scripts/security/checkSarif.mjs "${sarif_files[0]}"' },
       { run: "node scripts/ci/run.mjs source-receipt" }
     ] },
@@ -105,6 +105,8 @@ describe("CI graph responsibilities", () => {
       (steps) => { steps.find((step) => step.id === "analyze").with.output = "sarif-results"; },
       (steps) => { steps.find((step) => step.id === "analyze").with.output = "${{ runner.temp }}/../workspace/report"; },
       (steps) => { steps.find((step) => step.id === "analyze").with.upload = "always"; },
+      (steps) => { delete steps.find((step) => step.id === "analyze").with["upload-database"]; },
+      (steps) => { steps.find((step) => step.id === "analyze").with["upload-database"] = true; },
       (steps) => { steps.find((step) => step.env?.SARIF_OUTPUT).env.SARIF_OUTPUT = "sarif-results"; },
       (steps) => { steps.push({ uses: "github/codeql-action/upload-sarif@pin" }); },
       (steps) => { const index = steps.findIndex((step) => step.env?.SARIF_OUTPUT); steps.splice(index, 1); }

@@ -24,7 +24,7 @@ import {
   expectReducedMotionConnectedDetailSurface
 } from "./detailConnectedSurface";
 import { expectDetailOutlineMotion, expectReducedMotionDetailOutline } from "./detailOutline";
-import { settleLayout, settlePageEntryMotion } from "./settleLayout";
+import { settleDocumentScroll, settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { reloadWithStoredTheme } from "./themePreference";
 import { expectSettingsActiveViewFit, expectSettingsFocusGutter } from "./videoSettings";
 
@@ -131,11 +131,13 @@ async function expectNoHorizontalOverflow(page: Page) {
     .toBe(true);
 }
 
-async function wakeVideoControlsWithPointer(player: Locator) {
-  // A partially visible player can pass scrollIntoViewIfNeeded while its
-  // bottom controls are clipped. Center it before pointer movement so the
-  // subsequent real click does not scroll the player out from under the mouse.
+async function centerVideoForPointer(player: Locator) {
   await player.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+}
+
+async function wakeVideoControlsWithPointer(player: Locator) {
+  // Center the controls before moving the pointer.
+  await centerVideoForPointer(player);
   // Keep the pointer away from the edge as the hovered card settles, then
   // move it again to wake controls even when it was already over the player.
   await player.hover({ scroll: "none" });
@@ -1783,7 +1785,7 @@ test.describe("Research showcase", () => {
       const raisedOpacity = getComputedStyle(raised).opacity;
       return controlsVisible ? raisedOpacity === "1" && lowerOpacity === "0" : lowerOpacity === "1" && raisedOpacity === "0";
     })).toBe(true);
-    await player.scrollIntoViewIfNeeded();
+    await player.evaluate((element) => element.scrollIntoView({ behavior: "smooth", block: "start" }));
     await video.evaluate((element) => {
       const media = element as HTMLVideoElement;
       media.playbackRate = 1.75;
@@ -1793,12 +1795,15 @@ test.describe("Research showcase", () => {
     const settings = player.getByTestId("video-settings");
     const speedRow = settings.getByRole("button", { name: /^Playback speed:/ });
 
+    await settleDocumentScroll(page);
     await wakeVideoControlsWithPointer(player);
-    await expandButton.click();
+    await expandButton.click({ scroll: "none" });
     await expect(settings).toHaveAttribute("data-open", "true");
     await settings.evaluate(async (menu) => {
       await Promise.all(menu.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
     });
+    await centerVideoForPointer(player);
+    await settleDocumentScroll(page);
     await expect(speedRow).toBeVisible();
     await expect(speedRow).toHaveAccessibleName("Playback speed: 1.75x");
     const [gearBox, speedRowBox] = await Promise.all([expandButton.boundingBox(), speedRow.boundingBox()]);
@@ -1806,6 +1811,7 @@ test.describe("Research showcase", () => {
     expect(speedRowBox).not.toBeNull();
     await page.mouse.move(gearBox!.x + gearBox!.width / 2, gearBox!.y + gearBox!.height / 2);
     await page.mouse.move(speedRowBox!.x + speedRowBox!.width / 2, speedRowBox!.y + speedRowBox!.height / 2, { steps: 10 });
+    expect(await speedRow.evaluate((row) => row.matches(":hover"))).toBe(true);
     await expect(settings).toHaveAttribute("data-open", "true");
     const rootSettingsBox = await settings.boundingBox();
     expect(rootSettingsBox).not.toBeNull();

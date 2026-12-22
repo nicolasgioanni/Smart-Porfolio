@@ -1,6 +1,6 @@
 import { allowBrowserConsoleMessage, captureBrowserConsole, expectNoBrowserConsoleIssues } from "./browserConsole";
 import { expect, test, type Locator, type Page } from "./browserTest";
-import { settleLayout, settlePageEntryMotion } from "./settleLayout";
+import { settleDocumentScroll, settleLayout, settlePageEntryMotion } from "./settleLayout";
 import { reloadWithStoredTheme } from "./themePreference";
 import { expectSettingsActiveViewFit, expectSettingsFocusGutter } from "./videoSettings";
 
@@ -55,19 +55,6 @@ async function setCue(video: Locator, currentTime: number) {
     media.dispatchEvent(new Event("timeupdate"));
     media.dispatchEvent(new Event("seeked"));
   }, currentTime);
-}
-
-async function settleDocumentScroll(page: Page) {
-  await page.evaluate(async () => {
-    let previous = window.scrollY;
-    let stableFrames = 0;
-    while (stableFrames < 4) {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      const current = window.scrollY;
-      stableFrames = current === previous ? stableFrames + 1 : 0;
-      previous = current;
-    }
-  });
 }
 
 async function wakeTouchControls(player: Locator) {
