@@ -21,16 +21,16 @@ function date(value) {
   return timestamp;
 }
 
-function getPostmarkJson(path, token, fetcher) {
+function getPostmarkJson(path, token, fetcher, redirect) {
   return getJson({
     url: `${ORIGIN}${path}`,
     fetcher,
     headers: { Accept: "application/json", "X-Api-Token": token },
-    redirect: "error",
+    redirect,
     maxBytes: MAX_BYTES,
     timeout: DEADLINE,
     contentType: /^application\/json(?:\s*;|\s*$)/i,
-    acceptResponse: (response) => response.ok && (!response.url || response.url.startsWith(`${ORIGIN}/`))
+    acceptResponse: (response) => response.status >= 200 && response.status < 300 && (!response.url || response.url.startsWith(`${ORIGIN}/`))
   });
 }
 
@@ -103,7 +103,7 @@ export function completedUtcWeeks(now) {
   ];
 }
 
-export async function reviewPostmark({ token, fetcher = fetch, now = new Date(), policy, reportingUri } = {}) {
+export async function reviewPostmark({ token, fetcher = fetch, now = new Date(), policy, reportingUri, redirect = "error" } = {}) {
   if (
     typeof token !== "string" ||
     !token.trim() ||
@@ -114,12 +114,13 @@ export async function reviewPostmark({ token, fetcher = fetch, now = new Date(),
     !/^mailto:re\+[A-Za-z0-9_-]+@dmarc\.postmarkapp\.com$/i.test(reportingUri)
   )
     return outcome("unconfigured");
-  if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || typeof fetcher !== "function") return outcome("unavailable");
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime()) || typeof fetcher !== "function" ||
+      !["error", "manual"].includes(redirect)) return outcome("unavailable");
   const windows = completedUtcWeeks(now);
   const start = windows[0][0];
   const end = windows[1][1];
   try {
-    const subscription = await getPostmarkJson("/records/my", token, fetcher);
+    const subscription = await getPostmarkJson("/records/my", token, fetcher, redirect);
     if (
       !object(subscription) ||
       typeof subscription.domain !== "string" ||
@@ -135,7 +136,7 @@ export async function reviewPostmark({ token, fetcher = fetch, now = new Date(),
     for (let page = 0; page < MAX_PAGES; page++) {
       const query = new URLSearchParams({ from_date: new Date(start).toISOString().slice(0, 10), limit: "50" });
       if (after !== undefined) query.set("after", String(after));
-      const result = await getPostmarkJson(`/records/my/reports?${query}`, token, fetcher);
+      const result = await getPostmarkJson(`/records/my/reports?${query}`, token, fetcher, redirect);
       if (
         !object(result) ||
         !object(result.meta) ||
@@ -192,7 +193,7 @@ export async function reviewPostmark({ token, fetcher = fetch, now = new Date(),
       const period = reportPeriod(entry);
       if (!period) return outcome("insufficient");
       if (period[1] <= start || period[0] >= end) continue;
-      const report = await getPostmarkJson(`/records/my/reports/${entry.id}`, token, fetcher);
+      const report = await getPostmarkJson(`/records/my/reports/${entry.id}`, token, fetcher, redirect);
       if (
         !object(report) ||
         report.id !== entry.id ||
