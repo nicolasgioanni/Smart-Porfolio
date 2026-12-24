@@ -12,6 +12,11 @@ const node = {
   uses: "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1",
   with: { "node-version": "22.23.3", "package-manager-cache": false }
 };
+const feed = (job) => ({
+  name: `SOC v1 ${job} ` + "${{ steps.observe.outputs.soc }}",
+  if: "${{ always() && steps.observe.outputs.soc != '' }}",
+  run: ":"
+});
 
 describe("portfolio health workflow", () => {
   it("has only the local-time schedules and manual trigger with read-only permission", () => {
@@ -32,7 +37,7 @@ describe("portfolio health workflow", () => {
       if: `${guard}(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')`,
       "runs-on": "ubuntu-24.04",
       "timeout-minutes": 10,
-      steps: [checkout, node, { name: "Observe public site and DNS", run: "node scripts/observability/run.mjs public" }]
+      steps: [checkout, node, { name: "Observe public site and DNS", id: "observe", run: "node scripts/observability/run.mjs public" }, feed("public")]
     });
     expect(postmark).toEqual({
       if: `${guard}(github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '17 9 * * 1'))`,
@@ -44,9 +49,11 @@ describe("portfolio health workflow", () => {
         node,
         {
           name: "Observe Postmark DMARC",
+          id: "observe",
           run: "node scripts/observability/run.mjs postmark",
           env: { POSTMARK_DMARC_TOKEN: "${{ secrets.POSTMARK_DMARC_TOKEN }}" }
-        }
+        },
+        feed("postmark")
       ]
     });
     expect(source.match(/secrets\./g)).toHaveLength(1);

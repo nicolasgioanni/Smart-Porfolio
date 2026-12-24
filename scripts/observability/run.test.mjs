@@ -18,6 +18,11 @@ const siteChecks = (
 ).map(({ check }) => ({ check, status: "pass", ...(check === "route-home-status" ? { durationMs: 10 } : {}) }));
 
 describe("observability CLI report", () => {
+  it("reports all passing public checks as fixed counts", async () => {
+    const result = await runObservability("public", { dns: async () => dnsResult(), site: async () => siteChecks });
+    expect(result.soc).toBe("81 0 0");
+    expect(result.exitCode).toBe(0);
+  });
   it("keeps public checks independent and never reads the token", async () => {
     const env = {
       get POSTMARK_DMARC_TOKEN() {
@@ -32,6 +37,7 @@ describe("observability CLI report", () => {
       env
     });
     expect(result.exitCode).toBe(1);
+    expect(result.soc).toBe("75 0 6");
     expect(result.markdown).toContain("| Passed | 75 |");
     expect(result.markdown).toContain("| home | 10 ms |");
     expect(result.markdown).not.toContain("SECRET");
@@ -42,6 +48,7 @@ describe("observability CLI report", () => {
       site: async () => [{ check: "SECRET", status: "pass" }]
     });
     expect(result.exitCode).toBe(1);
+    expect(result.soc).toBe("0 0 81");
     expect(result.markdown).toContain("| Unavailable | 81 |");
     expect(result.markdown).not.toMatch(/SECRET|PRIVATE|URI/);
   });
@@ -50,6 +57,7 @@ describe("observability CLI report", () => {
     findings.findings[0].status = "fail";
     const result = await runObservability("public", { dns: async () => findings, site: async () => siteChecks });
     expect(result.exitCode).toBe(1);
+    expect(result.soc).toBe("80 1 0");
     expect(result.markdown).toContain("| dmarc | fail |");
   });
   it("requires all DNS findings before accessing a token or contacting Postmark", async () => {
@@ -66,6 +74,7 @@ describe("observability CLI report", () => {
       }
     });
     expect(result.exitCode).toBe(1);
+    expect(result.soc).toBe("unavailable unavailable 0");
     expect(result.markdown).toContain("Check public DNS");
     expect(postmark).not.toHaveBeenCalled();
     expect(result.markdown).not.toMatch(/SECRET|private/);
@@ -90,6 +99,7 @@ describe("observability CLI report", () => {
       now: expect.any(Date)
     });
     expect(result.exitCode).toBe(exitCode);
+    expect(result.soc).toBe(`none ${status} ${cleanWeeks}`);
     expect(result.markdown).toContain(label);
     expect(result.markdown).toContain("| Verified current policy | none |");
     expect(result.markdown).not.toMatch(/SECRET|PRIVATE|private|mailto/);
@@ -107,6 +117,15 @@ describe("observability CLI report", () => {
     expect(result.markdown).toContain("| Week 1 (UTC) | 2026-09-21 to 2026-09-28 (end exclusive) |");
     expect(result.markdown).toContain("| Week 2 (UTC) | 2026-09-28 to 2026-10-05 (end exclusive) |");
   });
+  it.each(["none", "quarantine", "reject"])("reports only the validated %s policy", async (policy) => {
+    const dns = { ...dnsResult(), policy };
+    const result = await runObservability("postmark", {
+      dns: async () => dns,
+      postmark: async () => ({ status: "review", cleanWeeks: 2 }),
+      env: {}
+    });
+    expect(result.soc).toBe(`${policy} review 2`);
+  });
   it("rejects forged or throwing review outcomes without reflecting provider text", async () => {
     for (const postmark of [
       async () => ({ status: "review", cleanWeeks: 0 }),
@@ -116,6 +135,7 @@ describe("observability CLI report", () => {
     ]) {
       const result = await runObservability("postmark", { dns: async () => dnsResult(), postmark, env: {} });
       expect(result.exitCode).toBe(1);
+      expect(result.soc).toBe("none unavailable 0");
       expect(result.markdown).toContain("UNAVAILABLE");
       expect(result.markdown).not.toContain("SECRET");
     }
