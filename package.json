@@ -68,7 +68,7 @@
     "test:infrastructure:policy": "node --test infra/tests/check-plan.test.mjs infra/tests/mock-plan-export.test.mjs",
     "posture:check": "node scripts/posture/check.mjs",
     "health:public": "node scripts/observability/run.mjs public",
-    "test:observability": "vitest run scripts/observability scripts/posture functions/_shared/contact/telemetry.test.ts",
+    "test:observability": "vitest run workers/dmarc-guard scripts/observability scripts/posture functions/_shared/contact/telemetry.test.ts",
     "agents:route": "node scripts/agentNavigation.mjs",
     "agents:check": "node scripts/agentNavigation.mjs --check",
     "test:agents": "vitest run scripts/agentNavigation.test.mjs",

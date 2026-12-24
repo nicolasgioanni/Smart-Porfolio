@@ -23,7 +23,7 @@ Private-preview verification isolates credentials and fails closed on unreviewed
 
 For sealed releases, preserve separate preparation, accepted-snapshot build, compile/package, and runtime/export verification stages. Bind source, snapshots, target fingerprints, producer order, Functions, routing, CSP, configuration, migrations, and SBOM without secrets. Parse HTML for CSP hashes; read Function bytes through a bounded no-follow descriptor. Deployed-identity reads use unique cache-busting metadata URLs and no-cache headers. Legacy metadata cannot prove equivalence or order; malformed identity fails closed. Local fixtures do not prove hosted or provider operations.
 
-Scheduled checks are read-only, outside CI admission. Test gaps and redact reports. DMARC changes require independent sender evidence and approval.
+GitHub monitoring is read-only. Redact reports. Keep the [DMARC guard](../../../docs/operations/RUNTIME_POSTURE.md#private-dmarc-guard) disarmed until authorized with real sender evidence. Test rollback offline.
 
 Preserve permanent `main` and `develop` refs and their protections. The tracked ruleset covers only those refs, with deletion and non-fast-forward protection and no bypass, allowing the guarded heartbeat. Preserve the separate `main` PR and `verify` policy. Test configuration deterministically and distinguish it from live settings.
 

@@ -886,6 +886,7 @@
         "wrangler.jsonc",
         "scripts/posture/**",
         "scripts/observability/**",
+        "workers/dmarc-guard/**",
         ".github/workflows/observability.yml",
         "scripts/privatePreviewCheck.mjs",
         "scripts/privatePreviewCheck.test.mjs"
@@ -901,14 +902,16 @@
         "scripts/release/sealedRelease.test.mjs",
         "scripts/normalizeNextStaticExport.test.mjs",
         "scripts/observability/run.test.mjs",
-        "scripts/observability/workflow.test.mjs"
+        "scripts/observability/workflow.test.mjs",
+        "workers/dmarc-guard/runtime.test.mjs"
       ],
       "specialists": [
         "portfolio-release-security"
       ],
       "authority": [
         "docs/operations/DEPLOYMENT.md#single-snapshot-exact-artifact-pipeline",
-        "docs/operations/RUNTIME_POSTURE.md#scheduled-health-checks"
+        "docs/operations/RUNTIME_POSTURE.md#scheduled-health-checks",
+        "docs/operations/RUNTIME_POSTURE.md#private-dmarc-guard"
       ],
       "commands": [
         "release:verify",

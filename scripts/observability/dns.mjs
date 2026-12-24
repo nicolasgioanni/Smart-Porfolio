@@ -49,7 +49,8 @@ async function lookup(resolver, name, type, fetcher) {
 }
 
 // DNS JSON presents TXT as one or more quoted character strings.
-function txt(data) {
+export function txt(data) {
+  if (typeof data !== "string") return null;
   // Google emits unquoted TXT; Cloudflare emits quoted character strings.
   if (!data.startsWith('"')) return data.includes('"') || data.includes("\\") ? null : data;
   const matches = [...data.matchAll(/"((?:[^"\\]|\\["\\])*)"/g)];
@@ -61,7 +62,7 @@ function txt(data) {
   if (!matches.length || data.slice(end).trim()) return null;
   return matches.map((match) => match[1].replace(/\\(["\\])/g, "$1")).join("");
 }
-function dmarc(records) {
+export function dmarc(records) {
   if (records.length !== 1) return null;
   const values = records.filter((v) => /^v=DMARC1(?:\s*;|$)/i.test(v));
   if (values.length !== 1) return null;
@@ -91,7 +92,7 @@ function dmarc(records) {
   return { policy, reportingUri };
 }
 const mx = (value) => value.trim().toLowerCase().replace(/\.$/, "").replace(/\s+/g, " ");
-function dkim(records) {
+export function dkim(records) {
   if (records.length !== 1) return false;
   const tags = records[0]
     .split(";")

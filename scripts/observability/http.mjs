@@ -38,7 +38,14 @@ export async function getJson({ url, fetcher, headers, redirect, maxBytes, timeo
       if (Object.prototype.toString.call(value) !== "[object Uint8Array]" || (size += value.byteLength) > maxBytes) throw Error();
       parts.push(value);
     }
-    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts)));
+    // Use the same bounded body reader in Node and in the scheduled Worker.
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of parts) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   })();
   const limit = new Promise((_, reject) => {
     timer = setTimeout(() => {
