@@ -21,7 +21,7 @@ function date(value) {
   return timestamp;
 }
 
-function getPostmarkJson(path, token, fetcher, redirect) {
+export function getPostmarkJson(path, token, fetcher, redirect) {
   return getJson({
     url: `${ORIGIN}${path}`,
     fetcher,
@@ -34,7 +34,7 @@ function getPostmarkJson(path, token, fetcher, redirect) {
   });
 }
 
-function reportPeriod(report) {
+export function reportPeriod(report) {
   const begin = date(report.date_range_begin);
   const end = date(report.date_range_end);
   // DMARC ends are inclusive to the second. Reject excessive or inverted spans.
@@ -42,7 +42,7 @@ function reportPeriod(report) {
   return [begin, end + 1000];
 }
 
-function inspectRow(row) {
+export function inspectRow(row) {
   if (
     !object(row) ||
     !Number.isSafeInteger(row.count) ||
@@ -81,7 +81,7 @@ function inspectRow(row) {
   return "clean";
 }
 
-function covered(intervals, start, end) {
+export function covered(intervals, start, end) {
   let cursor = start;
   for (const [begin, finish] of intervals.sort((a, b) => a[0] - b[0])) {
     if (begin > cursor) return false;

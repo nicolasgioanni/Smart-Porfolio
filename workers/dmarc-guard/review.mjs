@@ -5,7 +5,7 @@ const outcome = (status) => ({ status, cleanWeeks: 0 });
 
 // This aggregate signal is not sufficient authority for a DNS write: the
 // controller independently requires private sender/selector evidence.
-export async function reviewReports({ record, token, now, fetcher = fetch } = {}) {
+export async function reviewReports({ record, token, now, fetcher = fetch, history, onObservation } = {}) {
   if (
     !Number.isSafeInteger(now) ||
     now < 0 ||
@@ -43,6 +43,7 @@ export async function reviewReports({ record, token, now, fetcher = fetch } = {}
       return fetcher(...args);
     };
     const dns = await observeDns({ fetcher: dnsFetcher });
+    onObservation?.(dns);
     if (dns.findings.length !== 6 || dns.findings.some(({ status }) => status === "unavailable"))
       return outcome("unavailable");
     if (
@@ -56,14 +57,16 @@ export async function reviewReports({ record, token, now, fetcher = fetch } = {}
       if (++postmarkCalls > 18) throw Error();
       return fetcher(...args);
     };
-    const review = await reviewPostmark({
-      token,
-      fetcher: postmarkFetcher,
-      now: new Date(now),
-      policy: record.policy,
-      reportingUri: record.reportingUri,
-      redirect: "manual"
-    });
+    const review =
+      history ??
+      (await reviewPostmark({
+        token,
+        fetcher: postmarkFetcher,
+        now: new Date(now),
+        policy: record.policy,
+        reportingUri: record.reportingUri,
+        redirect: "manual"
+      }));
     // Even clean aggregate reports cannot establish two weeks under a policy
     // whose Cloudflare record changed during the reviewed interval.
     if (

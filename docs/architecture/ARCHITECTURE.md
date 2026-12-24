@@ -171,7 +171,7 @@ The request schema, byte and time bounds, status mapping, one-operation Turnstil
 
 The Contact handlers share a server-only event formatter. No browser beacon, logging endpoint, D1 log table or additional runtime binding is required. A separate [scheduled workflow](../operations/RUNTIME_POSTURE.md#scheduled-health-checks) reads public route and mail DNS signals and runs an isolated Postmark check. It shares the public posture validators with the operator CLI. CI receipts, deployed identity and current service availability answer different questions. Monitoring has no authority over any release, message or DNS record.
 
-The [private DMARC guard](../operations/RUNTIME_POSTURE.md#private-dmarc-guard) is a separate cron-only Worker outside the Pages bundle. It reuses the bounded HTTP reader and DNS and Postmark checks. A private D1 database holds only stage identity, claims, timestamped attestations and incidents. The decision module gates the single-record DNS adapter. The SOC panel and GitHub workflow cannot invoke the Worker or certify delivery. The default deployment has no DNS credentials.
+The [private DMARC guard](../operations/RUNTIME_POSTURE.md#private-dmarc-guard) runs outside Pages. A scheduled controller alone owns DNS and Postmark access. Separate Workers send controlled probes, accept signed delivery events and check the dedicated receiving address. They share an evidence database isolated from Contact and policy state. The controller joins receipts with report history before a promotion and handles confirmed rollback independently. A private status Worker exposes a bounded summary to the production owner dashboard. Neither the dashboard nor GitHub can issue DNS changes.
 
 ## Deployment boundary
 

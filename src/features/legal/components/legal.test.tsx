@@ -108,8 +108,8 @@ describe("legal document routes", () => {
     );
     expect(introModule).not.toContainElement(effectiveDate);
     expect(effectiveDate).toHaveClass("legal-document__effective-date");
-    expect(effectiveDate?.querySelector("time")).toHaveAttribute("datetime", "2026-12-23");
-    expect(effectiveDate?.querySelector("time")).toHaveTextContent("December 23, 2026");
+    expect(effectiveDate?.querySelector("time")).toHaveAttribute("datetime", "2026-12-24");
+    expect(effectiveDate?.querySelector("time")).toHaveTextContent("December 24, 2026");
     expect(screen.getByText("portfolio-theme")).toBeInTheDocument();
     expect(screen.getByText(/reads your browser or device light-or-dark color preference locally/)).toBeInTheDocument();
     expect(screen.getByText(/system preference is not written to browser storage or retained as a site preference/)).toBeInTheDocument();
@@ -124,6 +124,10 @@ describe("legal document routes", () => {
     const diagnostics = screen.getByText(/To diagnose contact form problems/);
     expect(diagnostics).toHaveTextContent("roughly how long each step took");
     expect(diagnostics).toHaveTextContent("exclude form entries, IP addresses, verification codes, identifiers and credentials");
+    const delivery = screen.getByText(/Resend may send signed delivery events/);
+    expect(delivery).toHaveTextContent("hashed identifiers, message type, outcome and timestamps");
+    expect(delivery).toHaveTextContent("Scheduled cleanup removes records older than 24 days");
+    expect(delivery).toHaveTextContent("does not store addresses, subjects, message bodies or raw error details");
     const reporting = screen.getByText(/Postmark aggregate authentication reports/);
     expect(reporting).toHaveTextContent("sending mail server IP addresses, authentication results and message counts");
     expect(reporting).toHaveTextContent("does not request message contents or add tracking scripts or cookies");

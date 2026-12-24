@@ -1,0 +1,7 @@
+{
+  "name": "portfolio-dmarc-status",
+  "main": "status.mjs",
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-10-01"
+}

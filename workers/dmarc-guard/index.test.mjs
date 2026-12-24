@@ -5,6 +5,8 @@ vi.mock("../../scripts/observability/dns.mjs", () => ({ observeDns: vi.fn() }));
 vi.mock("./control.mjs", () => ({ runGuard: vi.fn() }));
 vi.mock("./dns.mjs", () => ({ readRecord: vi.fn(), changePolicy: vi.fn() }));
 vi.mock("./review.mjs", () => ({ reviewReports: vi.fn() }));
+vi.mock("./evidence.mjs", () => ({ examine: vi.fn(), publishStatus: vi.fn() }));
+import { examine } from "./evidence.mjs";
 vi.mock("./sensor.mjs", () => ({ sampleSenderAuth: vi.fn() }));
 import { observeDns } from "../../scripts/observability/dns.mjs";
 import { runGuard } from "./control.mjs";
@@ -16,6 +18,11 @@ import worker, { runScheduled } from "./index.mjs";
 const record = { policy: "none", modifiedAt: 1, content: "private-record", reportingUri: "private-uri" };
 const env = {
   GUARD_ARMED: "true",
+  GUARD_COLLECT: "true",
+  GUARD_ROLLBACK_VERIFIED: "v2",
+  GUARD_SENDERS_VERIFIED: "true",
+  EVIDENCE_DB: {},
+
   GUARD_DB: { prepare: vi.fn() },
   CF_ZONE_ID: "private-zone",
   CF_RECORD_ID: "private-record-id",
@@ -44,6 +51,7 @@ let logs;
 beforeEach(() => {
   vi.resetAllMocks();
   logs = vi.spyOn(console, "log").mockImplementation(() => {});
+  examine.mockResolvedValue({ eligible: true, fresh: true, failures: 0, history: { status: "review", cleanWeeks: 2 } });
   readRecord.mockResolvedValue(record);
   sampleSenderAuth.mockResolvedValue("healthy");
   runGuard.mockResolvedValue({ status: "idle", policy: "none" });
@@ -56,7 +64,7 @@ describe("scheduled DMARC guard", () => {
       policy: "none",
       reportingUri: "private-uri"
     });
-    await worker.scheduled({}, { ...env, GUARD_ARMED: "false" });
+    await worker.scheduled({}, { ...env, GUARD_ARMED: "false", GUARD_COLLECT: "false" });
     expect(worker.fetch).toBeUndefined();
     expect(observeDns).toHaveBeenCalledOnce();
     expect(readRecord).not.toHaveBeenCalled();
@@ -89,7 +97,7 @@ describe("scheduled DMARC guard", () => {
     });
     await runScheduled(env, { now, fetcher });
     expect(reviewReports).toHaveBeenCalledWith(expect.objectContaining({ record, now, token: "private-postmark" }));
-    expect(changePolicy).toHaveBeenCalledWith(env, record, "quarantine", expect.any(Function));
+    expect(changePolicy).toHaveBeenCalledWith(env, record, "quarantine", expect.any(Function), undefined);
     expect(JSON.parse(logs.mock.calls[0][0])).toEqual({ status: "promoted", policy: "quarantine", sensor: "healthy" });
   });
   it("permits incident rollback even when sampling fails and Postmark is unavailable", async () => {
@@ -163,6 +171,19 @@ describe("scheduled DMARC guard", () => {
     await runScheduled({ ...env, GUARD_DB: db }, { now, fetcher });
     expect(fetcher).toHaveBeenCalledTimes(38);
     expect(JSON.parse(logs.mock.calls[0][0]).status).toBe("promoted");
+  });
+  it("holds on missing activation evidence even when the sensor is healthy", async () => {
+    runGuard.mockImplementation(async ({ review }) => {
+      expect(await review()).toEqual({ status: "unavailable", cleanWeeks: 0 });
+      return { status: "blocked", policy: "none" };
+    });
+    for (const key of ["EVIDENCE_DB", "GUARD_ROLLBACK_VERIFIED", "GUARD_SENDERS_VERIFIED", "GUARD_COLLECT"])
+      await runScheduled({ ...env, [key]: undefined }, { now, fetcher });
+    examine.mockResolvedValue({ eligible: false });
+    await runScheduled(env, { now, fetcher });
+    expect(runGuard).toHaveBeenCalledTimes(5);
+    expect(reviewReports).not.toHaveBeenCalled();
+    expect(changePolicy).not.toHaveBeenCalled();
   });
   it("propagates only a generic cron failure for private errors or guard errors", async () => {
     readRecord.mockRejectedValue(Error("private-token private-zone"));

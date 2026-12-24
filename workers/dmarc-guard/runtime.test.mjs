@@ -73,7 +73,7 @@ beforeAll(async () => {
   );
   await runtime.ready;
   db = await runtime.getD1Database("GUARD_DB");
-  for (const name of ["schema.sql", "sensor.sql"]) {
+  for (const name of ["schema.sql", "sensor.sql", "automation.sql"]) {
     const sql = await readFile(new URL(name, import.meta.url), "utf8");
     for (const statement of sql
       .replace(/^\s*--.*$/gm, "")
@@ -220,7 +220,7 @@ it("runs the actual scheduled entry in workerd with offline provider fixtures", 
   try {
     await scheduledRuntime.ready;
     const localDb = await scheduledRuntime.getD1Database("GUARD_DB");
-    for (const name of ["schema.sql", "sensor.sql"]) {
+    for (const name of ["schema.sql", "sensor.sql", "automation.sql"]) {
       const sql = await readFile(new URL(name, import.meta.url), "utf8");
       for (const statement of sql
         .replace(/^\s*--.*$/gm, "")

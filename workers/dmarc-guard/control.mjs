@@ -188,8 +188,26 @@ export async function runGuard({ db, now, armed, record, review, change } = {}) 
   }
 }
 async function apply(db, now, record, hash, next, change, rollback) {
-  const after = await change(record, next);
-  if (!validRecord(after, now + 60000) || !onlyPolicyChanged(record, after, next))
+  // A claim serializes the before-image with the corresponding update. A
+  // missing image from the older guard retains the policy-only restore path.
+  let restore;
+  if (rollback) {
+    const image = await db.prepare("SELECT before_content FROM guard_before WHERE singleton=1").first();
+    restore = image?.before_content;
+  } else if (
+    !(await update(db, "INSERT OR REPLACE INTO guard_before(singleton,before_content) VALUES(1,?)", record.content))
+  ) {
+    return outcome("locked", record.policy);
+  }
+  const after = await change(record, next, restore);
+  const exactRestore =
+    rollback &&
+    restore &&
+    after?.content === restore &&
+    after.policy === next &&
+    after.modifiedAt > record.modifiedAt &&
+    after.reportingUri === record.reportingUri;
+  if (!validRecord(after, now + 60000) || (!exactRestore && !onlyPolicyChanged(record, after, next)))
     return outcome("locked", record.policy);
   const written = await update(
     db,

@@ -22,7 +22,7 @@ Smart Portfolio uses a layered quality gate for documentation, static content, R
 | Command | What it runs | Important behavior |
 | --- | --- | --- |
 | `npm run docs:check` | Dependency-free Markdown validator | Does not make network requests |
-| `npm run test:observability` | Contact event redaction, posture, scheduled workflow, DNS, Postmark, summaries and the [DMARC guard](../operations/RUNTIME_POSTURE.md#private-dmarc-guard) | Offline fixtures and local workerd/D1 cover missing evidence, budgets, the actual cron entry, drift, concurrent claims, promotion, rollback and lockout. They do not verify a live delivery or DNS mutation |
+| `npm run test:observability` | Contact redaction, posture, scheduled workflow, DNS, Postmark and the [DMARC guard](../operations/RUNTIME_POSTURE.md#private-dmarc-guard) | Offline SQLite and local workerd/D1 exercise signed events, controlled receipts, retention, report continuity, status privacy, claims, drift, both rollback stages and lockout. Verify actual routing, delivery and provider access separately |
 | `npm run health:public` | Live, read-only HTTP and DNS checks | Uses no secrets. Does not submit forms, send mail, inspect private reports or run as a PR gate |
 | `npm run generate:content` | Content source download or template read, normalization, validation, and generated JSON write | Uses `.env` when run through the CLI |
 | `npm run lint` | ESLint over the repository with `--max-warnings=0` | Generated content and build directories are ignored; direct library/component import boundaries cover alias and relative specifiers |

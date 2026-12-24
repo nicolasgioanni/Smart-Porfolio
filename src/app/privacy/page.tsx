@@ -10,7 +10,7 @@ const privacyHeader = routeHeaderContent[siteRoutes.privacy];
 const pageTitle = privacyHeader.title;
 const pageDescription =
   "Privacy information for this portfolio, including theme storage, hosting request data, contact submissions, email communications, and visitor choices.";
-const privacyNoticeEffectiveDate = resolveLegalEffectiveDate("2026-12-23");
+const privacyNoticeEffectiveDate = resolveLegalEffectiveDate("2026-12-24");
 
 export function generateMetadata(): Metadata {
   return createPageMetadata(getPortfolioContent(), {
@@ -199,6 +199,13 @@ export default function PrivacyPage() {
           message, sender and recipient addressing data, and opaque submission-scoped idempotency keys. This implementation
           does not send Resend the Turnstile token, verification cookie, keyed D1 email value, form-start timestamp, hidden
           anti-spam value, or acknowledgment flags.
+        </p>
+        <p>
+          To check whether contact emails arrive, Resend may send signed delivery events to a separate Cloudflare
+          Worker. Events can include the recipient, subject and delivery error details. The Worker processes those
+          fields in memory. Its monitoring database stores hashed identifiers, message type, outcome and timestamps.
+          Scheduled cleanup removes records older than 24 days. It does not store addresses, subjects, message bodies
+          or raw error details in that database.
         </p>
         <p>
           To help detect forged email, receiving mail providers may send Postmark aggregate authentication reports
