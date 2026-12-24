@@ -22,8 +22,27 @@ export function upstreamDiagnostics(needs) {
   return entries.length ? `Upstream results: ${entries.join(", ")}.` : "Upstream results: all jobs reported success.";
 }
 
-function parseOutput(value) {
-  try { return JSON.parse(value); } catch { throw new Error("Missing or invalid prepared output."); }
+function parseOutput(value, name, parse) {
+  if (value === undefined || value === "") throw new Error(`Missing prepared output: ${name}.`);
+  try {
+    if (typeof value !== "string") throw new Error();
+    return parse(JSON.parse(value));
+  } catch { throw new Error(`Malformed prepared output: ${name}.`); }
+}
+
+// A skipped producer can omit its output entirely. Only plans that do not
+// produce that artifact may normalize an absent value to null; present values
+// still go through strict parsing and the aggregate's role/evidence checks.
+export function preparedReferences(plan, needs) {
+  const reference = (value, name, required) => {
+    if ((value === undefined || value === "") && !required) return null;
+    return parseOutput(value, name, parseArtifactReference);
+  };
+  return {
+    snapshot: reference(needs?.["prepare-content"]?.outputs?.snapshot_reference, "snapshot_reference", plan.mode !== "obsolete"),
+    discovery: reference(needs?.["prepare-content"]?.outputs?.discovery_reference, "discovery_reference", plan.mode === "full"),
+    release: reference(needs?.["build-and-package"]?.outputs?.release_reference, "release_reference", plan.mode === "full")
+  };
 }
 
 export function uploadedReference(environment = process.env) {
@@ -54,16 +73,13 @@ export async function run(command, environment = process.env) {
       let needs;
       try {
         needs = jsonEnvironment("CI_NEEDS", environment);
-        const plan = parsePlan(parseOutput(needs["prepare-content"]?.outputs?.plan));
-        if (!["native", "circleci"].includes(needs["prepare-content"]?.outputs?.test_provider)) throw new Error("Missing or invalid prepared test provider.");
+        const plan = parseOutput(needs["prepare-content"]?.outputs?.plan, "plan", parsePlan);
+        const provider = needs["prepare-content"]?.outputs?.test_provider;
+        if (provider === undefined || provider === "") throw new Error("Missing prepared output: test_provider.");
+        if (!["native", "circleci"].includes(provider)) throw new Error("Malformed prepared output: test_provider.");
         if (recordDigest(checkedCandidate(environment)) !== recordDigest(plan.candidate)) throw new Error("Aggregate candidate differs from the prepared plan.");
-        const reference = (value) => value === "" ? null : parseArtifactReference(parseOutput(value));
-        const result = await (await import("./gate.mjs")).verifyCompleteEvidence({ plan, results: needs, provider: needs["prepare-content"].outputs.test_provider,
-          currentAttempt: currentProducer("verify", environment).attempt, references: {
-            snapshot: reference(needs["prepare-content"].outputs.snapshot_reference),
-            discovery: reference(needs["prepare-content"].outputs.discovery_reference),
-            release: reference(needs["build-and-package"].outputs.release_reference ?? "")
-          } }, { token: environment.GH_TOKEN, environment });
+        const result = await (await import("./gate.mjs")).verifyCompleteEvidence({ plan, results: needs, provider,
+          currentAttempt: currentProducer("verify", environment).attempt, references: preparedReferences(plan, needs) }, { token: environment.GH_TOKEN, environment });
         console.log(JSON.stringify({ mode: result.mode, accepted: result.accepted, deploy: result.deploy, summaries: result.summaries }));
         return { accepted: String(result.accepted), deploy: String(result.deploy), plan: JSON.stringify(plan),
           acceptance: JSON.stringify(result) };
