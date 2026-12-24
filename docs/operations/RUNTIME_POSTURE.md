@@ -50,15 +50,6 @@ The JSON summaries cannot establish the historical policy or every legitimate se
 
 Five independent Workers run outside Pages. The [controller](../../workers/dmarc-guard/index.mjs) starts **disarmed**, with report collection and mail probes off. It observes six DNS signals through two resolvers every 15 minutes. Neither the GitHub monitor nor the owner dashboard can change policy. Keep the existing Postmark reporting address and all production mail routes intact.
 
-### One-time controller provisioning
-
-The owner authorized a single deployment of the existing Postmark credential to the private controller. The [manual workflow](../../.github/workflows/provision-guard.yml) runs only for the owner on protected `main`. It uses the environment secret directly with Cloudflare's Worker secrets API. It has no checkout, job inputs, repository permissions, DNS access or policy activation step. The weekly monitor remains read-only.
-
-1. Check the reviewed revision, `postmark-monitor` branch restriction, target Worker, absence of the binding and both disabled guard flags. Pause other controller deployments until verification completes.
-2. Use a temporary `GUARD_SETUP_EDITOR` environment secret with [Editor on the individual Worker](https://developers.cloudflare.com/workers/authorization/workers/) `portfolio-dmarc-guard` only. This grant also permits code changes. Keep its lifetime short and never use the Pages deployment key.
-3. Dispatch once. Revoke the temporary token and remove its environment secret on success or failure. Check encrypted binding metadata independently. If the result is uncertain, reconcile before taking any further action. Remove the temporary workflow and its test after provisioning.
-4. Verify the live collector separately while disarmed. Only the activation checks below can authorize enforcement.
-
 ### Provision and verify
 
 1. Run `npm run test:observability`. Use `npx --no-install wrangler deploy --dry-run --config workers/dmarc-guard/wrangler.jsonc` and repeat with `delivery.jsonc`, `mailbox.jsonc`, `probes.jsonc` and `status.jsonc`. Supply the following bindings in private deployment copies. The checked-in configs omit account identifiers and secrets. Do not blindly redeploy defaults over an active controller.
