@@ -20,6 +20,8 @@ On active pull requests, preparation checks the changed paths after the locked i
 
 Every candidate records its workflow revision, source revision, triggering revision, run identity and producer attempt. Strings are never treated as truthy booleans. A plan declares its target, source mode, snapshot record digest, required validators, full test tier and two Chromium shards. Parsing recomputes those decisions and rejects contradictory metadata.
 
+GitHub may omit a skipped producer's output. Verification normalizes a missing or empty reference to null only when the parsed plan skips that artifact. Full plans require snapshot, discovery and release. Unchanged plans still require the snapshot. Obsolete plans accept no prepared artifacts. Present references must parse and match the original producer. Diagnostics name the failed field without disclosing its value.
+
 `scripts/ci/resolve.mjs` verifies the checked-out revision and workflow ref before content preparation or dependency installation. PR resolution makes no provider request. Trusted branch observations are read-only, bounded, reject redirects and cannot resolve arbitrary branch names. Workflow outputs reject embedded newlines and control characters.
 
 Only an obsolete permanent-branch revision or a validated unchanged deployment comparison produces a no-op. A no-op does not authorize deployment. Scheduled and ordinary manual comparisons require validated deployed-identity evidence; a missing comparison is an error. Forced manual execution bypasses only that comparison. A private preview opt-in also selects a full plan without a deployed comparison so source preparation stays credential-free. Independent source-security checks and receipts remain required for every plan.

@@ -318,6 +318,8 @@ The workflow checks that a production candidate still matches current `main`, ve
 
 See [Deployment](docs/operations/DEPLOYMENT.md) for setup and [Operations](docs/operations/OPERATIONS.md) for event behavior, no-ops, retries, manifests, and rollback considerations.
 
+Run `npm run health:public` for a read-only check of the published routes, security headers, Contact endpoints and mail DNS. [Portfolio health](docs/operations/RUNTIME_POSTURE.md#scheduled-health-checks) documents the daily checks, Monday Postmark review, safe logs and independent activation steps.
+
 ## Contact and security
 
 The contact page is static, but its submission path crosses a narrow server trust boundary:

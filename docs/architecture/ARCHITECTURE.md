@@ -167,6 +167,10 @@ The Contact page is static. Runtime work begins only when its client component c
 
 The request schema, byte and time bounds, status mapping, one-operation Turnstile retry, cookie semantics, retry-payload binding, D1 columns, idempotency keys, and Function response headers have one canonical home in [Contact System: endpoint contract](../security/CONTACT_SYSTEM.md#endpoint-contract), [verification ticket](../security/CONTACT_SYSTEM.md#verification-ticket), [quota](../security/CONTACT_SYSTEM.md#mail-domain-validation-and-rolling-quota), and [delivery](../security/CONTACT_SYSTEM.md#email-delivery-and-idempotency). Its [configuration](../security/CONTACT_SYSTEM.md#configuration) and [abuse-control](../security/CONTACT_SYSTEM.md#abuse-protection-enforced-and-external-controls) sections distinguish repository enforcement from the operator-managed WAF, provider, and dashboard state. Do not duplicate those API limits or provider behavior in architecture changes.
 
+## Operational visibility
+
+The Contact handlers share a server-only event formatter. No browser beacon, logging endpoint, D1 log table or additional runtime binding is required. A separate [scheduled workflow](../operations/RUNTIME_POSTURE.md#scheduled-health-checks) reads public route and mail DNS signals and runs an isolated Postmark check. It shares the public posture validators with the operator CLI. CI receipts, deployed identity and current service availability answer different questions. Monitoring has no authority over any release, message or DNS record.
+
 ## Deployment boundary
 
 The deployment design makes GitHub Actions the sole deployment owner. Operators must keep Cloudflare Pages Git integration disabled. The workflow sends Direct Upload only an artifact that passed the repository gate.

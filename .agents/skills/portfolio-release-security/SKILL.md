@@ -9,7 +9,7 @@ For endpoint or runtime changes read [Security](../../../docs/security/SECURITY.
 
 For every endpoint, define and test methods, media types, schema, body and time limits, origins, authentication or verification, privacy, abuse controls, errors, headers, and release checks. Keep secrets server-only and retain the existing environment separation.
 
-When this baseline has no configured Queue or R2 audit binding, keep contact delivery functional without those bindings. Do not add an audit requirement, skip-security switch, or cloud activation to an endpoint change; document any later audit adoption as a separate release and migration decision.
+Keep contact delivery independent of unconfigured Queue and R2 bindings. Never skip security. Audit adoption or cloud activation needs a separate release and migration decision.
 
 Admit [CircleCI PR evidence](../../../docs/quality/CIRCLECI.md) alongside native security, sealed-build and export checks.
 
@@ -19,9 +19,11 @@ Keep runtime-configuration admission pure and shared across compilation, packagi
 
 Preserve CI source-integrity checkpoints before evidence and provider mutations: initial and source-only phases allow no changes; content permits only snapshot-verified generated JSON bytes. These observe persistent changes, not continuous subprocess isolation. See [CI source integrity](../../../docs/quality/CI_CONTRACTS.md#source-integrity-checkpoints).
 
-Private-preview verification is credential-isolated and fail-closed; an unreviewed entitlement mapping blocks activation. Keep provider evidence in restricted temporary storage outside worktrees. See [Runtime posture](../../../docs/operations/RUNTIME_POSTURE.md) for manual observations and distinguish source intent from verified controls.
+Private-preview verification isolates credentials and fails closed on unreviewed entitlements. Restrict provider evidence to temporary storage outside worktrees. See [Runtime posture](../../../docs/operations/RUNTIME_POSTURE.md) for manual and scheduled observations.
 
 For sealed releases, preserve separate preparation, accepted-snapshot build, compile/package, and runtime/export verification stages. Bind source, snapshots, target fingerprints, producer order, Functions, routing, CSP, configuration, migrations, and SBOM without secrets. Parse HTML for CSP hashes; read Function bytes through a bounded no-follow descriptor. Deployed-identity reads use unique cache-busting metadata URLs and no-cache headers. Legacy metadata cannot prove equivalence or order; malformed identity fails closed. Local fixtures do not prove hosted or provider operations.
+
+Scheduled checks are read-only, outside CI admission. Test gaps and redact reports. DMARC changes require independent sender evidence and approval.
 
 Preserve permanent `main` and `develop` refs and their protections. The tracked ruleset covers only those refs, with deletion and non-fast-forward protection and no bypass, allowing the guarded heartbeat. Preserve the separate `main` PR and `verify` policy. Test configuration deterministically and distinguish it from live settings.
 

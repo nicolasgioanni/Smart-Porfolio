@@ -10,7 +10,7 @@ const privacyHeader = routeHeaderContent[siteRoutes.privacy];
 const pageTitle = privacyHeader.title;
 const pageDescription =
   "Privacy information for this portfolio, including theme storage, hosting request data, contact submissions, email communications, and visitor choices.";
-const privacyNoticeEffectiveDate = resolveLegalEffectiveDate("2026-12-08");
+const privacyNoticeEffectiveDate = resolveLegalEffectiveDate("2026-12-23");
 
 export function generateMetadata(): Metadata {
   return createPageMetadata(getPortfolioContent(), {
@@ -120,6 +120,11 @@ export default function PrivacyPage() {
           is used to review your inquiry, send a receipt, respond to you, and protect the contact channel.
         </p>
         <p>
+          To diagnose contact form problems, the server records which operation ran, where it finished, the general
+          outcome and roughly how long each step took. These diagnostic events exclude form entries, IP addresses,
+          verification codes, identifiers and credentials. The hosting provider manages its own request logs separately.
+        </p>
+        <p>
           Loading and completing the visible upfront Turnstile gate causes the browser to communicate with Cloudflare before
           contact fields are entered. Cloudflare&apos;s{" "}
           <SmartLink href="https://www.cloudflare.com/turnstile-privacy-policy/">
@@ -194,6 +199,12 @@ export default function PrivacyPage() {
           message, sender and recipient addressing data, and opaque submission-scoped idempotency keys. This implementation
           does not send Resend the Turnstile token, verification cookie, keyed D1 email value, form-start timestamp, hidden
           anti-spam value, or acknowledgment flags.
+        </p>
+        <p>
+          To help detect forged email, receiving mail providers may send Postmark aggregate authentication reports
+          (DMARC) for the portfolio&apos;s sending domain. These reports can include sending mail server IP addresses,
+          authentication results and message counts. The portfolio requests only aggregate reports. It does not request
+          message contents or add tracking scripts or cookies for these checks.
         </p>
         <p>
           Resend&apos;s{" "}

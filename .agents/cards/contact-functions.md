@@ -6,4 +6,6 @@ Start at `functions/api/contact.ts` and inspect `functions/api/contact.test.ts`.
 
 For edge limits, compare the [operator profile](../../security/contact-rate-limit.json) with both Function paths and follow the [Free plan procedure](../../docs/security/CONTACT_SYSTEM.md#free-plan-burst-protection). Keep Cloudflare account readback separate from offline checks.
 
+Keep [completion events](../../docs/security/CONTACT_SYSTEM.md#privacy-storage-and-logging) limited to fixed labels and time buckets. Never include message data, identifiers or raw errors. Test early exits, redaction and logger failure.
+
 Consumers: contact-ui. Migrations, endpoint routes or provider configuration require migrations and release-security guidance.

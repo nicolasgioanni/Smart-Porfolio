@@ -12,6 +12,7 @@ import { allowedBrowserSkips } from "./browserSkips.mjs";
 import { testIdentity } from "./receipts.mjs";
 import { createSnapshot } from "./snapshot.mjs";
 import { verifyCompleteEvidence } from "./gate.mjs";
+import { preparedReferences } from "./run.mjs";
 
 const sha = "a".repeat(40);
 
@@ -410,6 +411,34 @@ describe("complete CI evidence gate", () => {
       expect(value.references.discovery).toBeNull();
       expect(value.references.release).toBeNull();
     }
+  }, 30_000);
+
+  it("admits hosted-shaped no-op outputs only through the full receipt gate", async () => {
+    for (const mode of ["unchanged", "obsolete"]) {
+      const value = await fixture({ mode });
+      const outputs = { mode, plan: JSON.stringify(value.plan), test_provider: "native",
+        ...(mode === "unchanged" ? { snapshot_reference: JSON.stringify(value.references.snapshot) } : {}) };
+      value.input.references = preparedReferences(value.plan, { "prepare-content": { result: "success", outputs }, "build-and-package": { result: "skipped" } });
+      expect(await verify(value)).toMatchObject({ accepted: true, deploy: false, mode });
+      expect(value.downloaded).toHaveLength(securityJobs.length);
+      const missing = await fixture({ mode });
+      missing.input.references = preparedReferences(missing.plan, { "prepare-content": { result: "success", outputs: { ...outputs, ...(mode === "unchanged" ? { snapshot_reference: JSON.stringify(missing.references.snapshot) } : {}) } }, "build-and-package": { result: "skipped" } });
+      missing.artifacts.splice(missing.artifacts.findIndex(({ name }) => name.includes("receipt-security-tools")), 1);
+      await expect(verify(missing)).rejects.toThrow("Original producer artifact is missing");
+    }
+  }, 30_000);
+
+  it("rejects unexpected prepared references for no-op plans", async () => {
+    const full = await fixture();
+    for (const mode of ["unchanged", "obsolete"]) {
+      const value = await fixture({ mode });
+      const outputs = { ...(mode === "unchanged" ? { snapshot_reference: JSON.stringify(value.references.snapshot) } : {}), discovery_reference: JSON.stringify(full.references.discovery) };
+      value.input.references = preparedReferences(value.plan, { "prepare-content": { outputs } });
+      await expect(verify(value)).rejects.toThrow(mode === "unchanged" ? "Unchanged no-op" : "Obsolete no-op");
+    }
+    const value = await fixture({ mode: "unchanged" });
+    value.input.references = preparedReferences(value.plan, { "prepare-content": { outputs: { snapshot_reference: JSON.stringify(full.references.release) } } });
+    await expect(verify(value)).rejects.toThrow("role/name");
   }, 30_000);
 
   it("requires each independent source lane's original and current evidence", async () => {

@@ -1,6 +1,45 @@
-# Manual runtime posture observation
+# Runtime posture and monitoring
 
-`npm run posture:check` is a standalone, manual, read-only observation. It does not deploy, change a provider control, authenticate to Cloudflare, complete a challenge, send a contact request, or prove provider ownership. It is not integrated into CI or an automation. The command observes only the production apex, production Pages root, stable develop preview alias, canonical `www` redirect, and exact GitHub repository and governance endpoints. It makes bounded GET or HEAD requests, never follows redirects, reads at most 128 KiB per response, and applies an eight-second deadline to the entire request including its body. The metadata read uses no-cache headers and a unique query. `www` Location is inspected only for the exact apex URL; it is not followed.
+## Scheduled health checks
+
+[Portfolio health](../../.github/workflows/observability.yml) runs from `main` in the public upstream repository. Check the [run summaries](https://github.com/nicolasgioanni/Smart-Porfolio/actions/workflows/observability.yml) for outcomes and timing. Each day at 9:17 a.m. New York time GitHub schedules the public probes. On Mondays a separate job checks [Postmark Free DMARC](https://dmarc.postmarkapp.com/api/). Manual dispatch runs both jobs. [Schedules can be delayed](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Verify the last successful run before relying on a quiet dashboard.
+
+The workflow uses standard Ubuntu [public-repository runners](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read-only repository access and pinned actions. It runs Node built-ins without installing packages, uploading artifacts, using an inbox, calling CircleCI or deploying. It has no Cloudflare credentials. Job logs and summaries are public and follow repository retention. They contain check labels, status, probe timing and coarse review progress. Keep report IDs, raw responses, sender details, mail volume, recipient addresses, tokens, DNS values and error text out of output.
+
+| System | Where to look | What to do |
+| --- | --- | --- |
+| Website | Public job or `npm run health:public` | Check the failing route, HTML type and security headers. HEAD timing measures one network request. Browser rendering and accessibility are tested separately in CI. |
+| Deployment | Public job and [deployment checks](DEPLOYMENT.md#exact-automated-smoke-scope) | Compare production identity across the apex and Pages alias. Check preview independently. Investigate drift against the accepted release before taking action. |
+| Contact | Public job and [Pages Function logs](https://developers.cloudflare.com/pages/functions/debugging-and-logging/) | GET and HEAD should return 405 with POST allowed. Stream `contact_request_complete` events for coarse stage and latency during diagnosis. A 405 is expected for these probes. |
+| Turnstile, D1 and Resend | [Contact troubleshooting](OPERATIONS.md#failure-triage) and provider dashboards | A final stage helps narrow the cause. Check provider counters for errors and throttling. A mail API acceptance cannot establish inbox delivery. |
+| DNS and mail | Public DNS findings and the Monday job | Compare Cloudflare and Google answers for sender authentication, reporting authorization and mail routing. Keep enforcement on hold if the resolvers disagree. |
+| Build, dependencies and releases | CI job logs, timing summary, security receipts and [verification rules](../quality/CI_CONTRACTS.md#candidate-and-execution-plan) | Use the named failure or missing output to locate the producer. Health summaries cannot substitute for evidence in the release gate. |
+
+Pages streams diagnostic events live. There is no persistent application log store or hidden visitor tracking. Raw provider logs can contain private request metadata. Never forward an unfiltered stream or include one in a public issue. Review the [Contact event contract](../security/CONTACT_SYSTEM.md#privacy-storage-and-logging) before adding a field.
+
+### Activate the weekly review
+
+1. In the upstream repository create a dedicated `postmark-monitor` [environment](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments). Select deployment branches and tags and allow only the `main` branch, with no tag rules. Verify that restriction before adding any credential. The workflow uses environment secrets without creating a deployment.
+2. Enter the **private DMARC API token** from the free Postmark registration as the environment secret `POSTMARK_DMARC_TOKEN`. Do not use a repository secret, an email sending key or the public reporting address. The underlying token can change the subscription. The reader confines it to fixed HTTPS GET requests at the Postmark DMARC API. Never paste it into chat, a command, a file in this repository or a job input.
+3. Once the workflow is on `main`, manually run **Portfolio health** and inspect both job summaries. Confirm a valid subscription result before retiring an older schedule. The public job runs independently even when reporting is unavailable. Use GitHub Actions notification settings for failure alerts. No new email service is configured.
+4. To suspend collection, disable this workflow and remove the environment secret. Rotate a compromised token in Postmark and update only that secret. Disabling the checks leaves the DNS policy and Postmark subscription intact.
+
+### Interpret mail evidence
+
+The weekly job checks the subscription domain and reporting address against DNS, then reads bounded report pages and details for the two most recent completed Monday–Sunday UTC windows. It ignores provider-supplied pagination URLs. A calendar week needs observed traffic and complete interval coverage. The expected sender uses Resend DKIM for `mail.nicolasmgioanni.dev` and SPF for `send.mail.nicolasmgioanni.dev`. Forwarding can disturb SPF, so investigate the actual delivery path before interpreting a failure. [Free history and report size limits](https://postmarkapp.com/support/article/1087-dmarc-faq#limitations) can leave evidence incomplete.
+
+| Result | Operator response |
+| --- | --- |
+| Unconfigured or unavailable | Check DNS, the environment restriction, token and subscription. The job fails without exposing the response. |
+| Investigate | The job fails. Check unexpected sources, alignment failures and dispositions against trusted sending records. Separate genuinely spoofed traffic from legitimate senders. |
+| Hold | The review ran but evidence was insufficient. Keep the current policy. No traffic, incomplete periods or duplicate data cannot establish readiness. |
+| Review | Two aggregate windows look clean. Confirm the policy in force throughout both windows and actual verification, receipt and owner-notification paths independently. |
+
+The JSON summaries cannot establish the historical policy or every legitimate sender. [Aggregate reports can be forged](https://www.rfc-editor.org/rfc/rfc9990.html#section-8.2). Keep `p=none` until all legitimate sources pass DMARC with aligned DKIM. Require explicit review before each move to quarantine and then reject. Count two fresh complete weeks after each change. Preserve the assigned reporting address, relaxed alignment, TTL and child-domain policy. Verify any approved change on both authoritative servers and independent resolvers. If legitimate mail is affected, propose restoring the previous policy and retaining reporting. The monitor cannot write DNS or send test messages.
+
+## Private operator checks
+
+`npm run posture:check` is a separate, manual, read-only observation. The scheduled monitor reuses its public site validators. Only the manual command checks GitHub governance and supports private evidence files. The command observes the production apex, production Pages root, stable develop preview alias, canonical `www` redirect and exact GitHub repository and governance endpoints. It makes bounded GET or HEAD requests, never follows redirects, reads at most 128 KiB per response and applies an eight-second deadline to the entire request including its body. Metadata reads use no-cache headers and unique queries.
 
 From a trusted local checkout with Node 22, run:
 

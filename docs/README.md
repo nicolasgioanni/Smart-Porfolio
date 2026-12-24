@@ -86,7 +86,7 @@ This is an npm repository: `package.json`, `package-lock.json`, and `.nvmrc` are
 | --- | --- |
 | [Deployment](operations/DEPLOYMENT.md) | GitHub and Cloudflare setup, environment separation, release governance, and first deployment. |
 | [Search indexing](operations/SEARCH_INDEXING.md) | Canonical identity, route classification, search files, and operator checks. |
-| [Runtime posture](operations/RUNTIME_POSTURE.md) | Manual bounded observations and provider reconciliation. |
+| [Runtime posture](operations/RUNTIME_POSTURE.md) | Daily public checks, weekly DMARC review, Contact diagnostics and private operator verification. |
 | [Operations](operations/OPERATIONS.md) | Event behavior, candidate selection, exact-artifact deployment, manifests, smoke tests, retries, and rollback considerations. |
 | [Terraform ownership preparation](infrastructure/TERRAFORM_OWNERSHIP.md) | Inactive Terraform source boundary, saved-plan review, and adoption prerequisites. |
 | [Troubleshooting](development/TROUBLESHOOTING.md) | Symptoms, likely causes, diagnostics, safe corrections, and actions to avoid. |
