@@ -85,7 +85,7 @@ function hasHsts(h) {
   const match = /(?:^|;)\s*max-age\s*=\s*(\d+)(?:\s*;|\s*$)/i.exec(h["strict-transport-security"] ?? "");
   return Boolean(match && Number(match[1]) >= 31536000);
 }
-function assessHeaders(h, functionResponse = false) {
+export function assessHeaders(h, functionResponse = false) {
   const csp = h["content-security-policy"] ?? "";
   const entries = csp.split(";").map((part) => part.trim().split(/\s+/)).filter((x) => x[0]).map(([name, ...values]) => [name.toLowerCase(), values]);
   if (new Set(entries.map(([name]) => name)).size !== entries.length) return "fail";
@@ -97,7 +97,7 @@ function assessHeaders(h, functionResponse = false) {
   return ok(common && h["referrer-policy"] === "strict-origin-when-cross-origin" && exact("default-src", ["'self'"]) && exact("object-src", ["'none'"]) && exact("frame-ancestors", ["'none'"]) && exact("base-uri", ["'self'"]) && exact("form-action", ["'self'"]) && Array.isArray(scripts) && scripts.includes("'self'") && scripts.every((v) => v === "'self'" || v === "https://challenges.cloudflare.com" || /^'sha256-[A-Za-z0-9+/]+={0,2}'$/.test(v)));
 }
 
-export async function runChecks({ token, expectedCommit, fetcher = fetch, deadline } = {}) {
+export async function runChecks({ token, expectedCommit, fetcher = fetch, deadline, publicOnly = false } = {}) {
   const findings = []; const evidence = [];
   let githubAdmin = false;
   const record = (check, status) => findings.push({ check, status });
@@ -128,6 +128,7 @@ export async function runChecks({ token, expectedCommit, fetcher = fetch, deadli
     record("www-redirect", ok([301, 308].includes(r.status) && target === "https://nicolasmgioanni.dev/"));
     record("www-redirect-hsts", ok(hasHsts(r.headers)));
   });
+  if (publicOnly) return { findings, evidence };
   await observe("github-repository", `https://api.github.com${apiPaths[0]}`, { token }, (r) => { const value = json(r); const status = assessRepository(value); githubAdmin = Boolean(token) && status === "pass" && value?.permissions?.admin === true; record("github-repository", status); });
   await observe("github-ruleset", `https://api.github.com${apiPaths[1]}`, { token }, (r) => { const result = assessRuleset(json(r), githubAdmin); record("github-ruleset", result.ruleset); record("github-ruleset-bypass", result.bypass); });
   if (token) await observe("github-classic-main", `https://api.github.com${apiPaths[2]}`, { token }, (r) => record("github-classic-main", assessClassic(json(r))));

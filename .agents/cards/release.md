@@ -4,4 +4,6 @@ Release artifacts, deployment and security checks. Trace sealed candidate, artif
 
 Start at `scripts/release.mjs` and inspect `scripts/release/sealedRelease.test.mjs`. Read the [portfolio-release-security](../skills/portfolio-release-security/SKILL.md) and [authority](../../docs/operations/DEPLOYMENT.md#single-snapshot-exact-artifact-pipeline) for this contract. Run `npm run release:verify` as applicable.
 
+For [scheduled health checks](../../docs/operations/RUNTIME_POSTURE.md#scheduled-health-checks), run `npm run test:observability`. Keep the Postmark token confined to the protected weekly step. Monitoring cannot authorize a release or DNS edit.
+
 Consumers: none recorded. Changes to endpoints, migrations or infrastructure require those owners and release-security guidance.

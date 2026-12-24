@@ -22,6 +22,8 @@ Smart Portfolio uses a layered quality gate for documentation, static content, R
 | Command | What it runs | Important behavior |
 | --- | --- | --- |
 | `npm run docs:check` | Dependency-free Markdown validator | Does not make network requests |
+| `npm run test:observability` | Contact event redaction, posture, scheduled workflow, DNS, Postmark and summaries | Offline fixtures exercise missing evidence, time limits, duplicate reports and provider errors |
+| `npm run health:public` | Live, read-only HTTP and DNS checks | Uses no secrets. Does not submit forms, send mail, inspect private reports or run as a PR gate |
 | `npm run generate:content` | Content source download or template read, normalization, validation, and generated JSON write | Uses `.env` when run through the CLI |
 | `npm run lint` | ESLint over the repository with `--max-warnings=0` | Generated content and build directories are ignored; direct library/component import boundaries cover alias and relative specifiers |
 | `npm run typecheck` | `next typegen && tsc --noEmit` | Regenerates Next route types and the ignored managed `next-env.d.ts` before strict TypeScript checking |

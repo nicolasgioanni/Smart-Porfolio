@@ -194,6 +194,8 @@ Repository checks cannot prove these controls. The live WAF state is unverified 
 
 ## Monitoring the daily schedule
 
+The [Portfolio health workflow](RUNTIME_POSTURE.md#scheduled-health-checks) checks public routes and DNS separately from the content publication schedule. Its Monday Postmark job needs a protected environment secret. Neither job triggers a release, sends messages or writes DNS.
+
 The schedule starts the candidate/content path and independent source-security jobs, plus `develop-schedule-heartbeat`. `verify` accepts the required receipts and deploys only when the prepared plan is full; security still runs when a snapshot is unchanged or branch revision is obsolete.
 
 The heartbeat does not depend on the verify result and does not deploy. It writes only after 30 days without newer activity on `main` or `develop`, and only after confirming remote `develop` already exists. It accepts only the `.github/schedule-heartbeat` path, rechecks the remote `develop` SHA before a normal non-force push, and fails rather than overwriting a concurrent update. Its `contents: write` permission is intentionally isolated from the verification and deployment jobs. The checked-in workflow is coded and guarded to update only `develop`; that source-level constraint does not make other refs impossible for every possible token or future workflow change. The tracked [permanent-branch ruleset](../../.github/rulesets/protect-permanent-branches.json) protects both permanent refs from deletion and non-fast-forward updates while allowing this guarded fast-forward. It supplements the retained classic `main` governance target; inspect the live GitHub configuration separately after policy changes.
@@ -274,7 +276,7 @@ Rotating `TURNSTILE_SECRET_KEY` also changes the verification-ticket signing key
 - Live D1 binding and migration state, WAF, Cloudflare plan, DNS, TLS, custom-domain, provider-secret, and branch-protection state are external and unverified by repository tests.
 - For scheduled checks and non-forced manual dispatches, preparation can recognize an equivalent active v2 identity only when target, candidate commit SHA, content hash, target-specific public-build-input digest, and GitHub Actions producer kind match. Under the deployment lock, smoke-only execution separately requires the exact deployed identity, while run-number/attempt ordering rejects older or conflicting generations before mutation. Neither comparison proves that a prior post-upload smoke test or external runtime configuration succeeded.
 - A successful Wrangler upload creates the candidate deployment before smoke runs. A later smoke failure does not undo or automatically roll back that deployment.
-- The repository has no continuous hosted uptime, performance, or deployed-site browser monitor. Packaged-runtime and browser receipts are release validation, not ongoing monitoring.
+- Daily health checks sample availability, security headers and network response times. They do not continuously monitor uptime or measure visitor performance. The browser suites validate the release candidate.
 - GitHub's three-day artifact retention is not a long-term recovery mechanism.
 
 ## Related guides

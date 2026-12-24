@@ -448,6 +448,7 @@
       ],
       "tests": [
         "functions/api/contact.test.ts",
+        "functions/_shared/contact/telemetry.test.ts",
         "scripts/contactEmailVerification.workers.integration.test.ts",
         "scripts/contactTransport.integration.test.ts"
       ],
@@ -884,6 +885,8 @@
         "security/**",
         "wrangler.jsonc",
         "scripts/posture/**",
+        "scripts/observability/**",
+        ".github/workflows/observability.yml",
         "scripts/privatePreviewCheck.mjs",
         "scripts/privatePreviewCheck.test.mjs"
       ],
@@ -896,22 +899,29 @@
       ],
       "tests": [
         "scripts/release/sealedRelease.test.mjs",
-        "scripts/normalizeNextStaticExport.test.mjs"
+        "scripts/normalizeNextStaticExport.test.mjs",
+        "scripts/observability/run.test.mjs",
+        "scripts/observability/workflow.test.mjs"
       ],
       "specialists": [
         "portfolio-release-security"
       ],
       "authority": [
-        "docs/operations/DEPLOYMENT.md#single-snapshot-exact-artifact-pipeline"
+        "docs/operations/DEPLOYMENT.md#single-snapshot-exact-artifact-pipeline",
+        "docs/operations/RUNTIME_POSTURE.md#scheduled-health-checks"
       ],
       "commands": [
-        "release:verify"
+        "release:verify",
+        "test:observability"
       ],
       "triggers": [
         "release",
         "deployment",
         "artifact",
-        "security scan"
+        "security scan",
+        "observability",
+        "postmark",
+        "dmarc"
       ],
       "expandWhen": [
         "Changes to endpoints, migrations or infrastructure require those owners and release-security guidance."
