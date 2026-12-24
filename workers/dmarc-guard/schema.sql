@@ -26,3 +26,8 @@ CREATE TABLE IF NOT EXISTS guard_incidents (
   confirmation TEXT NOT NULL CHECK (confirmation IN ('operator_confirmed_delivery_disruption','confirmed_sender_auth_loss')),
   open INTEGER NOT NULL CHECK (open IN (0,1))
 );
+-- Exact prior bytes of the one public DNS record, never a credential.
+CREATE TABLE IF NOT EXISTS guard_before (
+  singleton INTEGER PRIMARY KEY CHECK (singleton=1),
+  before_content TEXT NOT NULL CHECK(length(before_content) BETWEEN 1 AND 2048)
+);

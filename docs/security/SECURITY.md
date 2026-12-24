@@ -178,6 +178,8 @@ Full contact submissions are not stored in a first-party database. The D1 bindin
 
 The two Function handlers emit one [bounded completion event](CONTACT_SYSTEM.md#privacy-storage-and-logging) per request. Never log bodies, contact fields, IPs, tokens, cookie contents, provider responses, recipient values, error strings or credentials. The [scheduled monitor](../operations/RUNTIME_POSTURE.md#scheduled-health-checks) publishes only fixed check labels, outcomes, timing and coarse policy progress. Treat aggregate reports as untrusted input. Keep the subscription token separate from application and deployment secrets.
 
+The separate [delivery monitor](../operations/RUNTIME_POSTURE.md#private-dmarc-guard) verifies signed Resend events before parsing. The monitoring database stores digests, timestamps, message categories and outcomes. Scheduled cleanup removes records older than 24 days. Keep raw headers, subjects, recipients and error details out of storage and logs. The controller alone needs DNS access. Keep the saved DNS record, including its reporting address, out of dashboard responses.
+
 The private recipient is a server-only encrypted binding. It is not returned in endpoint responses or compiled into the browser. The configured sender and public reply-to are intentionally public identities and must not be confused with the private destination.
 
 The direct email link bypasses the Function-specific verification, ticket, validation, and delivery path. Messages sent through that link are handled directly by the visitor's and recipient's mail systems.

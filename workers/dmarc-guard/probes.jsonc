@@ -1,0 +1,9 @@
+{
+  "name": "portfolio-dmarc-probes",
+  "main": "probes.mjs",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["3,18,33,48 * * * *"] },
+  "vars": { "PROBES_ENABLED": "false" }
+}

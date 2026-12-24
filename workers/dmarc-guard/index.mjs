@@ -2,6 +2,8 @@ import { observeDns } from "../../scripts/observability/dns.mjs";
 import { runGuard } from "./control.mjs";
 import { changePolicy, readRecord } from "./dns.mjs";
 import { reviewReports } from "./review.mjs";
+import { collectHistory } from "./history.mjs";
+import { examine, publishStatus } from "./evidence.mjs";
 import { sampleSenderAuth } from "./sensor.mjs";
 
 const policies = new Set(["none", "quarantine", "reject"]);
@@ -37,10 +39,10 @@ function budget(db, fetcher) {
       take(scope === "review" ? 40 : 48);
       return fetcher(...args);
     };
-  function database(scope = "normal") {
+  function database(scope = "normal", source = db) {
     return {
       prepare(sql) {
-        const statement = db.prepare(sql);
+        const statement = source.prepare(sql);
         const wrap = (prepared) => ({
           bind(...args) {
             return wrap(prepared.bind(...args));
@@ -69,13 +71,46 @@ function budget(db, fetcher) {
   return { network, database };
 }
 
-export async function runScheduled(env, { now = Date.now(), fetcher = fetch } = {}) {
+const collectionCron = "7,22,37,52 * * * *";
+const unavailable = { status: "unavailable", cleanWeeks: 0 };
+async function report(guard, fields) {
+  if (!guard) return;
   try {
-    if (env?.GUARD_ARMED !== "true") {
-      const observation = await observeDns({ fetcher });
+    await publishStatus({ guard, ...fields });
+  } catch {
+    console.warn("Guard status unavailable");
+  }
+}
+
+export async function runScheduled(env, { now = Date.now(), fetcher = fetch, cron = "" } = {}) {
+  const armed = env?.GUARD_ARMED === "true";
+  const collect = env?.GUARD_COLLECT === "true";
+  const limit = budget(env?.GUARD_DB, fetcher);
+  const guard = env?.GUARD_DB && limit.database();
+  try {
+    if (!Number.isSafeInteger(now) || now <= 0 || typeof fetcher !== "function") throw Error();
+    // Separate invocations keep an unavailable report provider and its
+    // subrequest budget off the rollback path.
+    if (cron === collectionCron) {
+      if (!collect) return;
+      const record = await readRecord(env, limit.network());
+      const status = await collectHistory({
+        db: guard,
+        record,
+        now,
+        token: env.POSTMARK_DMARC_TOKEN,
+        fetcher: limit.network()
+      });
+      console.log(JSON.stringify({ collection: status }));
+      if (status === "unavailable") throw Error();
+      return;
+    }
+    if (!armed && !collect) {
+      const observation = await observeDns({ fetcher: limit.network() });
       const checks = observation.findings.filter(({ status }) => status === "pass").length;
       const status =
         checks === 6 ? "pass" : observation.findings.some(({ status }) => status === "fail") ? "fail" : "unavailable";
+      await report(guard, { now, armed, observation });
       console.log(
         JSON.stringify({
           disarmed: true,
@@ -86,45 +121,85 @@ export async function runScheduled(env, { now = Date.now(), fetcher = fetch } = 
       );
       return;
     }
-    if (!env.GUARD_DB || !Number.isSafeInteger(now) || now <= 0 || typeof fetcher !== "function")
-      throw Error("invalid");
-    const limit = budget(env.GUARD_DB, fetcher);
+    if (!guard) throw Error();
     const record = await readRecord(env, limit.network());
-    let sensor = "unknown";
-    try {
-      const result = await sampleSenderAuth({
-        db: limit.database("sensor"),
-        now,
-        record,
-        fetcher: limit.network("sensor")
-      });
-      if (sensorStatuses.has(result)) sensor = result;
-    } catch {
-      // Unknown sender health blocks promotion, but must not prevent rollback.
+    let sensor = "unknown",
+      evidence = null,
+      observation;
+    if (armed) {
+      try {
+        const health = await sampleSenderAuth({
+          db: limit.database("sensor"),
+          now,
+          record,
+          fetcher: limit.network("sensor")
+        });
+        if (sensorStatuses.has(health)) sensor = health;
+      } catch {
+        /* Unknown sender health blocks promotion, never rollback. */
+      }
     }
-    const result = await runGuard({
-      db: limit.database(),
+    if (env.EVIDENCE_DB) {
+      try {
+        evidence = await examine({ guard, db: limit.database("evidence", env.EVIDENCE_DB), now, record });
+      } catch {
+        /* Unavailable delivery evidence also leaves DNS-loss rollback operational. */
+      }
+    }
+    // These are private deployment attestations after the operator has checked
+    // the real sender inventory and rehearsed both rollbacks for this release.
+    const verified = env.GUARD_ROLLBACK_VERIFIED === "v2" && env.GUARD_SENDERS_VERIFIED === "true";
+    const result = armed
+      ? await runGuard({
+          db: guard,
+          now,
+          armed,
+          record,
+          review: async () => {
+            if (!verified || !collect || sensor !== "healthy" || !evidence?.eligible) return unavailable;
+            return reviewReports({
+              record,
+              now,
+              token: env.POSTMARK_DMARC_TOKEN,
+              fetcher: limit.network("review"),
+              history: evidence.history,
+              onObservation: (value) => {
+                observation = value;
+              }
+            });
+          },
+          change: (previous, next, restore) => changePolicy(env, previous, next, limit.network(), restore)
+        })
+      : { status: "disarmed", policy: record.policy };
+    if (!guardStatuses.has(result?.status) || result.status === "error") throw Error();
+    // Diagnostics are best effort *after* processing incidents and DNS changes.
+    if (!observation) {
+      try {
+        observation = await observeDns({ fetcher: limit.network() });
+      } catch {
+        /* unavailable */
+      }
+    }
+    await report(guard, {
       now,
-      armed: true,
-      record,
-      review: () =>
-        sensor === "healthy"
-          ? reviewReports({ record, token: env.POSTMARK_DMARC_TOKEN, now, fetcher: limit.network("review") })
-          : Promise.resolve({ status: "unavailable", cleanWeeks: 0 }),
-      change: (previous, next) => changePolicy(env, previous, next, limit.network())
+      armed,
+      observation,
+      result,
+      evidence,
+      rollbackReady: verified && evidence?.failures !== null && evidence?.fresh === true && sensor === "healthy"
     });
-    if (!guardStatuses.has(result?.status) || result.status === "error") throw Error("guard");
     console.log(
       JSON.stringify({ status: result.status, policy: policies.has(result.policy) ? result.policy : "unknown", sensor })
     );
   } catch {
+    if (cron !== collectionCron) await report(guard, { now, armed, result: { status: "error" } });
     console.log(JSON.stringify({ status: "error" }));
     throw new Error("DMARC guard failed");
   }
 }
 
 export default {
-  async scheduled(_event, env) {
-    await runScheduled(env);
+  async scheduled(event, env) {
+    await runScheduled(env, { cron: event.cron });
   }
 };
