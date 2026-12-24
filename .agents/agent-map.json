@@ -888,6 +888,7 @@
         "scripts/observability/**",
         "workers/dmarc-guard/**",
         ".github/workflows/observability.yml",
+        ".github/workflows/provision-guard.yml",
         "scripts/privatePreviewCheck.mjs",
         "scripts/privatePreviewCheck.test.mjs"
       ],
