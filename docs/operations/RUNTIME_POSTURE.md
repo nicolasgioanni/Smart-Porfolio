@@ -6,6 +6,15 @@
 
 The workflow uses standard Ubuntu [public-repository runners](https://docs.github.com/en/billing/concepts/product-billing/github-actions), read-only repository access and pinned actions. It runs Node built-ins without installing packages, uploading artifacts, using an inbox, calling CircleCI or deploying. It has no Cloudflare credentials. Job logs and summaries are public and follow repository retention. They contain check labels, status, probe timing and coarse review progress. Keep report IDs, raw responses, sender details, mail volume, recipient addresses, tokens, DNS values and error text out of output.
 
+The [portfolio panel](https://lab.nicolasmgioanni.dev/dashboard) reads two summary lines from the [public GitHub Actions jobs API](https://docs.github.com/en/rest/actions/workflow-jobs). The values appear in step names and contain only a subset of the existing public summary.
+
+| Job | Step name | Interpretation |
+| --- | --- | --- |
+| `public` | `SOC v1 public <passed> <failed> <unavailable>` | The three counts total 81 in version 1. |
+| `postmark` | `SOC v1 postmark <policy> <status> <cleanWeeks>` | Policy is `none`, `quarantine`, `reject` or `unavailable`. Status is `unconfigured`, `unavailable`, `insufficient`, `investigate` or `review`. Clean weeks range from 0 to 2. |
+
+The reporting step also runs after a failed check. Check the job outcome and timestamp before displaying a result. Missing markers indicate unavailable data. After deploying a new version, manually dispatch the workflow on `main` to populate both panels. These summaries cannot authorize a DNS change or a release.
+
 | System | Where to look | What to do |
 | --- | --- | --- |
 | Website | Public job or `npm run health:public` | Check the failing route, HTML type and security headers. HEAD timing measures one network request. Browser rendering and accessibility are tested separately in CI. |

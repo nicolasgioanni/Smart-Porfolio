@@ -69,7 +69,8 @@ export async function runObservability(
       const time = item.durationMs === undefined ? "Unavailable" : `${item.durationMs} ms`;
       lines.push(`| ${label} | ${time} |`);
     }
-    return { markdown: `${lines.join("\n")}\n`, exitCode: counts.fail || counts.unavailable ? 1 : 0 };
+    const soc = `${counts.pass} ${counts.fail} ${counts.unavailable}`;
+    return { markdown: `${lines.join("\n")}\n`, exitCode: counts.fail || counts.unavailable ? 1 : 0, soc };
   }
   if (mode === "postmark") {
     let result = { status: "unavailable", cleanWeeks: 0 };
@@ -123,7 +124,8 @@ export async function runObservability(
       : "| UTC windows | Unavailable |";
     return {
       markdown: `## DMARC reporting\n\n${message}\n\n| Evidence | Result |\n| --- | --- |\n| Verified current policy | ${policy ?? "unavailable"} |\n| Clean weekly windows | ${result.cleanWeeks} |\n${weekRows}\n`,
-      exitCode: ["unconfigured", "unavailable", "investigate"].includes(result.status) ? 1 : 0
+      exitCode: ["unconfigured", "unavailable", "investigate"].includes(result.status) ? 1 : 0,
+      soc: `${policy ?? "unavailable"} ${result.status} ${result.cleanWeeks}`
     };
   }
   return { markdown: "## Portfolio health\n\nUNAVAILABLE — Invalid observation mode\n", exitCode: 1 };
@@ -132,6 +134,7 @@ export async function runObservability(
 async function main() {
   const report = await runObservability(process.argv.length === 3 ? process.argv[2] : "");
   process.stdout.write(report.markdown);
+  if (process.env.GITHUB_OUTPUT && report.soc) await appendFile(process.env.GITHUB_OUTPUT, `soc=${report.soc}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report.markdown);
   process.exitCode = report.exitCode;
 }

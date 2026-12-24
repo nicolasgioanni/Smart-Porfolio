@@ -6,4 +6,6 @@ Start at `scripts/release.mjs` and inspect `scripts/release/sealedRelease.test.m
 
 For [scheduled health checks](../../docs/operations/RUNTIME_POSTURE.md#scheduled-health-checks), run `npm run test:observability`. Keep the Postmark token confined to the protected weekly step. Monitoring cannot authorize a release or DNS edit.
 
+Keep the SOC summary step names compatible with the owner dashboard. Preserve failed job outcomes and omit private provider data.
+
 Consumers: none recorded. Changes to endpoints, migrations or infrastructure require those owners and release-security guidance.
