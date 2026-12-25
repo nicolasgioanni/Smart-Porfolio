@@ -39,8 +39,19 @@ function reporter(headers) {
   if (!domain || domain.length > 253 || !domain.includes(".") || domain.split(".").some((s) => !s || s.length > 63))
     invalid();
   const field = (headers.get("authentication-results") ?? "").toLowerCase();
-  if (/[^\x20-\x7e\t]|["\\]/.test(field)) invalid();
-  const clean = field.replace(/\([^()]*\)/g, " ");
+  if (/[^\x20-\x7e\t]|\\/.test(field)) invalid();
+  // Other methods can carry quoted values, including a DKIM signature prefix.
+  // Mask only bounded property values. Never reinterpret their contents as
+  // authentication clauses or relax the exact, unquoted header.from check.
+  const unquoted = field.replace(
+    /([ \t])([a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)?)="[^"()\\;]{0,1024}"(?=[ \t;]|$)/g,
+    (_, space, key) => {
+      if (key === "header.from" || key === "dmarc") invalid();
+      return space + key + "=opaque";
+    }
+  );
+  if (unquoted.includes('"')) invalid();
+  const clean = unquoted.replace(/\([^()]*\)/g, " ");
   const [mx, ...clauses] = clean.split(";").map((s) => s.trim());
   if (mx !== "mx.cloudflare.net" || /[()]/.test(clean)) invalid();
   const auth = clauses.filter((s) => /^dmarc\s*=/.test(s));
@@ -91,6 +102,8 @@ export async function acceptAggregate(message, env, now = Date.now()) {
     const top = splitPart(new TextDecoder("utf-8", { fatal: true }).decode(raw));
     const sender = reporter(top.headers);
     const report = summarize(await unpack(attachment(top)), now);
+    // A delayed copy of a lab fixture must never become real reporting evidence.
+    if (/^ng-synthetic-[0-9a-f]{18}-[012]$/.test(report.id)) return false;
     ({ domain, messages, failures, begin, end } = report);
     const identity = new TextEncoder().encode(JSON.stringify([domain, sender, report.id]));
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", identity));

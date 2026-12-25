@@ -183,3 +183,34 @@ describe("isolated aggregate report mailbox", () => {
     expect(await windows()).toEqual([]);
   });
 });
+
+describe("Cloudflare authentication metadata", () => {
+  it("keeps delayed copies of lab fixtures out of reporting and coverage", async () => {
+    const sample = xml().replace(/<report_id>[^<]+/, "<report_id>ng-synthetic-0123456789abcdef01-2");
+    expect(await receive(direct(sample))).toBe(false);
+    expect(await receive(attached(gzipSync(sample)))).toBe(false);
+    expect(await rows()).toEqual([]);
+    expect(await windows()).toEqual([]);
+  });
+  it("allows quoted auxiliary metadata without depending on it for a DMARC pass", async () => {
+    const wire = direct(xml()).replace("spf=pass", 'dkim=pass header.b="AB+cd/=="; spf=pass');
+    expect(await receive(wire)).toBe(true);
+    expect(await receive(wire)).toBe(false);
+    expect(await rows()).toHaveLength(1);
+    expect(await windows()).toHaveLength(1);
+  });
+  it("requires the first aligned result and rejects ambiguous quoted fields", async () => {
+    const wire = direct(xml()).replace("spf=pass", 'dkim=pass header.b="AB+cd/=="; spf=pass');
+    for (const value of [
+      wire.replace("dmarc=pass", "dmarc=fail"),
+      wire.replace("header.from=example.org", "header.from=another.invalid"),
+      wire.replace("mx.cloudflare.net", "mx.example.org"),
+      wire.replace('AB+cd/=="', "unclosed"),
+      wire.replace("header.from=example.org", 'header.from="example.org"'),
+      auth.replace("dmarc=pass", "dmarc=fail") + "\r\n" + wire
+    ]) {
+      expect(await receive(value)).toBe(false);
+      expect(await rows()).toEqual([]);
+    }
+  });
+});
