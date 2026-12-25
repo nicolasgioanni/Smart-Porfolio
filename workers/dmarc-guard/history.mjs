@@ -98,7 +98,7 @@ function tokenValid(token) {
 // Caller schedules every 15 minutes. A sweep starts at most every six hours;
 // unfinished sweeps continue every invocation, at no more than 22 external
 // calls and three D1 calls per invocation. Never log errors or provider data.
-export async function collectHistory({ db, record, now, token, fetcher = fetch } = {}) {
+export async function collectHistory({ db, record, now, token, fetcher = fetch, weekly = false } = {}) {
   if (!validNow(now)) return "unavailable";
   const invalid = validRecord(record, now);
   if (invalid || typeof fetcher !== "function" || !tokenValid(token)) {
@@ -139,7 +139,7 @@ export async function collectHistory({ db, record, now, token, fetcher = fetch }
       (data.pending && (data.pending.started > now || now - data.pending.started > FRESH))
     )
       data = blank(hash, record.modifiedAt, now);
-    if (!data.pending && data.completed && now - data.completed < INTERVAL) {
+    if (!weekly && !data.pending && data.completed && now - data.completed < INTERVAL) {
       await db
         .prepare("UPDATE guard_report_history SET lease = NULL, lease_until = 0 WHERE singleton = 1 AND lease = ?")
         .bind(lease)

@@ -32,6 +32,15 @@ function valid(row, now) {
   );
 }
 
+// On the first eligible tick, request fresh evidence even if the ordinary
+// six-hour interval has not elapsed. Never disturb a sweep already in progress.
+export async function weeklyDue(db, now) {
+  const { end, due } = periodDue(now);
+  if (Math.floor(now / 1000) < due) return false;
+  const prior = await db.prepare("SELECT period_end FROM guard_weekly WHERE singleton=1").first();
+  return !prior || prior.period_end < end;
+}
+
 // Run on the existing collection tick, independently of DNS enforcement. Only a
 // complete sweep for the current record can publish. Race-safe and catch-up safe.
 export async function publishWeekly({ db, record, now }) {
@@ -41,6 +50,7 @@ export async function publishWeekly({ db, record, now }) {
   const prior = await db.prepare("SELECT period_end FROM guard_weekly WHERE singleton=1").first();
   if (prior && prior.period_end >= end) return "current";
   const { status, cleanWeeks, completedAt } = await completedHistoryReview({ db, record, now });
+  if (completedAt !== now) return "waiting";
   const sourceAt = Math.floor(completedAt / 1000);
   const policy = record.policy;
   if (!valid({ at, periodEnd: end, sourceAt, policy, status, cleanWeeks }, at)) return "waiting";

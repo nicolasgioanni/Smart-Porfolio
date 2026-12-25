@@ -2,7 +2,7 @@ import { observeDns } from "../../scripts/observability/dns.mjs";
 import { runGuard } from "./control.mjs";
 import { changePolicy, readRecord } from "./dns.mjs";
 import { reviewReports } from "./review.mjs";
-import { publishWeekly } from "./weekly.mjs";
+import { publishWeekly, weeklyDue } from "./weekly.mjs";
 import { collectHistory } from "./history.mjs";
 import { examine, publishStatus } from "./evidence.mjs";
 import { sampleSenderAuth } from "./sensor.mjs";
@@ -95,7 +95,15 @@ export async function runScheduled(env, { now = Date.now(), fetcher = fetch, cro
     if (cron === collectionCron) {
       if (!collect) return;
       const record = await readRecord(env, limit.network());
+      let weekly = false;
+      try {
+        weekly = await weeklyDue(guard, now);
+      } catch {
+        // A reporting outage must not stop the regular collection or rollback.
+        console.warn("Weekly summary unavailable");
+      }
       const status = await collectHistory({
+        weekly,
         db: guard,
         record,
         now,
@@ -104,9 +112,9 @@ export async function runScheduled(env, { now = Date.now(), fetcher = fetch, cro
       });
       console.log(JSON.stringify({ collection: status }));
       if (status === "unavailable") throw Error();
-      if (status === "complete" || status === "throttled") {
-        const weekly = await publishWeekly({ db: guard, record, now });
-        if (weekly === "published" || weekly === "waiting") console.log(JSON.stringify({ weekly }));
+      if (weekly && status === "complete") {
+        const publication = await publishWeekly({ db: guard, record, now });
+        console.log(JSON.stringify({ weekly: publication }));
       }
       return;
     }
@@ -205,6 +213,15 @@ export async function runScheduled(env, { now = Date.now(), fetcher = fetch, cro
 
 export default {
   async scheduled(event, env) {
-    await runScheduled(env, { cron: event.cron });
+    let cron = event.cron;
+    if (cron === "0,7,15,22,30,37,45,52 * * * *") {
+      const time = event.scheduledTime;
+      const minute = new Date(time).getUTCMinutes() % 15;
+      if (!Number.isSafeInteger(time) || time <= 0 || (minute !== 0 && minute !== 7)) {
+        throw Error("Invalid guard schedule");
+      }
+      cron = minute === 7 ? collectionCron : "*/15 * * * *";
+    }
+    await runScheduled(env, { cron });
   }
 };

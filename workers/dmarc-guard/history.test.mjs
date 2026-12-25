@@ -2,7 +2,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { publishWeekly, readWeekly } from "./weekly.mjs";
+import { publishWeekly, readWeekly, weeklyDue } from "./weekly.mjs";
 import service from "./status.mjs";
 import { collectHistory, historyReview } from "./history.mjs";
 
@@ -219,10 +219,14 @@ describe("private Cloudflare weekly DMARC report", () => {
     const db = database();
     await seed(db);
     expect(await publishWeekly({ db, record, now: due - 1 })).toBe("early");
+    expect(await weeklyDue(db, due)).toBe(true);
+    expect(await publishWeekly({ db, record, now: due })).toBe("waiting");
+    expect(await collectHistory({ db, record, now: due, weekly: true, token: "fixture", fetcher: provider().fetcher })).toBe("complete");
     expect(await publishWeekly({ db, record, now: due })).toBe("published");
+    expect(await weeklyDue(db, due + 60000)).toBe(false);
     expect(await publishWeekly({ db, record, now: due + 60000 })).toBe("current");
     const expected = {
-      version: 1, at: due / 1000, periodEnd: monday / 1000, sourceAt: now / 1000,
+      version: 1, at: due / 1000, periodEnd: monday / 1000, sourceAt: due / 1000,
       policy: "none", status: "review", cleanWeeks: 2
     };
     expect(await readWeekly(db, due)).toEqual(expected);
@@ -266,6 +270,8 @@ describe("private Cloudflare weekly DMARC report", () => {
   it("never grants clean credit for suspect reports or an unfinished collection", async () => {
     const db = database();
     await seed(db, [{ ...row, policy_evaluated_dkim: "fail", policy_evaluated_spf: "fail" }]);
+    const reports = provider(entries, [{ ...row, policy_evaluated_dkim: "fail", policy_evaluated_spf: "fail" }]);
+    expect(await collectHistory({ db, record, now: due, weekly: true, token: "fixture", fetcher: reports.fetcher })).toBe("complete");
     expect(await publishWeekly({ db, record, now: due })).toBe("published");
     expect(await readWeekly(db, due)).toMatchObject({ status: "investigate", cleanWeeks: 0 });
     const pending = database();

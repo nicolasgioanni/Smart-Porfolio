@@ -1,11 +1,12 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../scripts/observability/dns.mjs", () => ({ observeDns: vi.fn() }));
 vi.mock("./history.mjs", () => ({ collectHistory: vi.fn() }));
-vi.mock("./weekly.mjs", () => ({ publishWeekly: vi.fn() }));
+vi.mock("./weekly.mjs", () => ({ publishWeekly: vi.fn(), weeklyDue: vi.fn() }));
 import { collectHistory } from "./history.mjs";
-import { publishWeekly } from "./weekly.mjs";
+import { publishWeekly, weeklyDue } from "./weekly.mjs";
 vi.mock("./control.mjs", () => ({ runGuard: vi.fn() }));
 vi.mock("./dns.mjs", () => ({ readRecord: vi.fn(), changePolicy: vi.fn() }));
 vi.mock("./review.mjs", () => ({ reviewReports: vi.fn() }));
@@ -62,12 +63,39 @@ beforeEach(() => {
 });
 
 describe("scheduled DMARC guard", () => {
+  it("routes the combined production timer by scheduled minute, independent of delivery time", async () => {
+    const config = JSON.parse(readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8"));
+    const cron = "0,7,15,22,30,37,45,52 * * * *";
+    expect(config.triggers.crons).toEqual([cron]);
+    const scheduled = new Set(cron.split(" ")[0].split(",").map(Number));
+    weeklyDue.mockResolvedValue(true);
+    collectHistory.mockResolvedValue("complete");
+    publishWeekly.mockResolvedValue("current");
+    for (let offset = 0; offset < 1440; offset++) {
+      const policy = offset % 15 === 0, collect = offset % 15 === 7;
+      expect(scheduled.has(offset % 60)).toBe(policy || collect);
+      const scheduledTime = Date.UTC(2026, 11, 24) + offset * 60000 + 31800;
+      const tick = worker.scheduled({ cron, scheduledTime }, env);
+      if (policy || collect) await tick;
+      else await expect(tick).rejects.toThrow("Invalid guard schedule");
+      expect(runGuard).toHaveBeenCalledTimes(Number(policy));
+      expect(collectHistory).toHaveBeenCalledTimes(Number(collect));
+      expect(publishWeekly).toHaveBeenCalledTimes(Number(collect));
+      runGuard.mockClear();
+      collectHistory.mockClear();
+      publishWeekly.mockClear();
+    }
+    expect(changePolicy).not.toHaveBeenCalled();
+    await expect(worker.scheduled({ cron }, env)).rejects.toThrow("Invalid guard schedule");
+  });
+
   it.each(["complete", "throttled", "busy", "collecting"])("handles a %s sweep on the private reporting clock", async (status) => {
+    weeklyDue.mockResolvedValue(true);
     collectHistory.mockResolvedValue(status);
     publishWeekly.mockResolvedValue("published");
     await runScheduled(env, { now, fetcher, cron: "7,22,37,52 * * * *" });
     expect(collectHistory).toHaveBeenCalledOnce();
-    if (status === "complete" || status === "throttled") {
+    if (status === "complete") {
       expect(publishWeekly).toHaveBeenCalledWith({ db: expect.any(Object), record, now });
     } else expect(publishWeekly).not.toHaveBeenCalled();
     expect(runGuard).not.toHaveBeenCalled();
