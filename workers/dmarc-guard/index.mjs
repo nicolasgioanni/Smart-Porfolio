@@ -2,6 +2,7 @@ import { observeDns } from "../../scripts/observability/dns.mjs";
 import { runGuard } from "./control.mjs";
 import { changePolicy, readRecord } from "./dns.mjs";
 import { reviewReports } from "./review.mjs";
+import { publishWeekly } from "./weekly.mjs";
 import { collectHistory } from "./history.mjs";
 import { examine, publishStatus } from "./evidence.mjs";
 import { sampleSenderAuth } from "./sensor.mjs";
@@ -103,6 +104,10 @@ export async function runScheduled(env, { now = Date.now(), fetcher = fetch, cro
       });
       console.log(JSON.stringify({ collection: status }));
       if (status === "unavailable") throw Error();
+      if (status === "complete" || status === "throttled") {
+        const weekly = await publishWeekly({ db: guard, record, now });
+        if (weekly === "published" || weekly === "waiting") console.log(JSON.stringify({ weekly }));
+      }
       return;
     }
     if (!armed && !collect) {

@@ -2,6 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../scripts/observability/dns.mjs", () => ({ observeDns: vi.fn() }));
+vi.mock("./history.mjs", () => ({ collectHistory: vi.fn() }));
+vi.mock("./weekly.mjs", () => ({ publishWeekly: vi.fn() }));
+import { collectHistory } from "./history.mjs";
+import { publishWeekly } from "./weekly.mjs";
 vi.mock("./control.mjs", () => ({ runGuard: vi.fn() }));
 vi.mock("./dns.mjs", () => ({ readRecord: vi.fn(), changePolicy: vi.fn() }));
 vi.mock("./review.mjs", () => ({ reviewReports: vi.fn() }));
@@ -58,6 +62,19 @@ beforeEach(() => {
 });
 
 describe("scheduled DMARC guard", () => {
+  it.each(["complete", "throttled", "busy", "collecting"])("handles a %s sweep on the private reporting clock", async (status) => {
+    collectHistory.mockResolvedValue(status);
+    publishWeekly.mockResolvedValue("published");
+    await runScheduled(env, { now, fetcher, cron: "7,22,37,52 * * * *" });
+    expect(collectHistory).toHaveBeenCalledOnce();
+    if (status === "complete" || status === "throttled") {
+      expect(publishWeekly).toHaveBeenCalledWith({ db: expect.any(Object), record, now });
+    } else expect(publishWeekly).not.toHaveBeenCalled();
+    expect(runGuard).not.toHaveBeenCalled();
+    expect(changePolicy).not.toHaveBeenCalled();
+    expect(JSON.stringify(logs.mock.calls)).not.toMatch(/private/);
+  });
+
   it("has no public handler and observes only public DNS while disarmed", async () => {
     observeDns.mockResolvedValue({
       findings: Array.from({ length: 6 }, () => ({ status: "pass" })),
