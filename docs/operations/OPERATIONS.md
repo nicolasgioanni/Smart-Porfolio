@@ -194,7 +194,7 @@ Repository checks cannot prove these controls. The live WAF state is unverified 
 
 ## Monitoring the daily schedule
 
-The [Portfolio health workflow](RUNTIME_POSTURE.md#scheduled-health-checks) checks public routes and DNS separately from the content publication schedule. Its Monday Postmark job needs a protected environment secret. Neither job triggers a release, sends messages or writes DNS. Manage the [private DMARC guard](RUNTIME_POSTURE.md#private-dmarc-guard) independently. Disabling either scheduler leaves the other running.
+The [Portfolio health workflow](RUNTIME_POSTURE.md#scheduled-health-checks) checks public routes and DNS separately from the content publication schedule. It uses no Postmark credentials. The [private DMARC guard](RUNTIME_POSTURE.md#private-dmarc-guard) collects reports and produces the [weekly mail report](RUNTIME_POSTURE.md#weekly-mail-report) in Cloudflare. Disabling the GitHub workflow leaves Cloudflare collection and policy control running.
 
 The schedule starts the candidate/content path and independent source-security jobs, plus `develop-schedule-heartbeat`. `verify` accepts the required receipts and deploys only when the prepared plan is full; security still runs when a snapshot is unchanged or branch revision is obsolete.
 

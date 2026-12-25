@@ -2,9 +2,7 @@ name: Portfolio health
 
 on:
   schedule:
-    - cron: '17 9 * * 1'
-      timezone: America/New_York
-    - cron: '17 9 * * 0,2-6'
+    - cron: '17 9 * * *'
       timezone: America/New_York
   workflow_dispatch:
 
@@ -32,33 +30,5 @@ jobs:
         id: observe
         run: node scripts/observability/run.mjs public
       - name: SOC v1 public ${{ steps.observe.outputs.soc }}
-        if: ${{ always() && steps.observe.outputs.soc != '' }}
-        run: ':'
-
-  postmark:
-    if: >-
-      github.repository == 'nicolasgioanni/Smart-Porfolio' &&
-      toJSON(github.event.repository.private) == 'false' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '17 9 * * 1'))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment:
-      name: postmark-monitor
-      deployment: false
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: 22.23.3
-          package-manager-cache: false
-      - name: Observe Postmark DMARC
-        id: observe
-        run: node scripts/observability/run.mjs postmark
-        env:
-          POSTMARK_DMARC_TOKEN: ${{ secrets.POSTMARK_DMARC_TOKEN }}
-      - name: SOC v1 postmark ${{ steps.observe.outputs.soc }}
         if: ${{ always() && steps.observe.outputs.soc != '' }}
         run: ':'

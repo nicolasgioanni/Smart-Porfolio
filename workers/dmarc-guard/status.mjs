@@ -1,11 +1,18 @@
+import { readWeekly } from "./weekly.mjs";
+
 // Only a private service binding. No deployment routes, DNS tokens or recipient data.
 export default {
   async fetch(request, env) {
     const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
-    if (request.url !== "https://guard.internal/v1/status" || request.method !== "GET" || request.body)
+    const weekly = request.url === "https://guard.internal/v1/weekly";
+    if ((!weekly && request.url !== "https://guard.internal/v1/status") || request.method !== "GET" || request.body)
       return new Response(null, { status: 404, headers });
     try {
       const now = Date.now();
+      if (weekly) {
+        const snapshot = await readWeekly(env.GUARD_DB, now);
+        return snapshot ? Response.json(snapshot, { headers }) : new Response(null, { status: 503, headers });
+      }
       const row = await env.GUARD_DB.prepare(
         "SELECT summary FROM guard_status WHERE singleton=1 AND observed_at BETWEEN ? AND ?"
       )

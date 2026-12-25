@@ -98,7 +98,7 @@ function tokenValid(token) {
 // Caller schedules every 15 minutes. A sweep starts at most every six hours;
 // unfinished sweeps continue every invocation, at no more than 22 external
 // calls and three D1 calls per invocation. Never log errors or provider data.
-export async function collectHistory({ db, record, now, token, fetcher = fetch } = {}) {
+export async function collectHistory({ db, record, now, token, fetcher = fetch, weekly = false } = {}) {
   if (!validNow(now)) return "unavailable";
   const invalid = validRecord(record, now);
   if (invalid || typeof fetcher !== "function" || !tokenValid(token)) {
@@ -139,7 +139,7 @@ export async function collectHistory({ db, record, now, token, fetcher = fetch }
       (data.pending && (data.pending.started > now || now - data.pending.started > FRESH))
     )
       data = blank(hash, record.modifiedAt, now);
-    if (!data.pending && data.completed && now - data.completed < INTERVAL) {
+    if (!weekly && !data.pending && data.completed && now - data.completed < INTERVAL) {
       await db
         .prepare("UPDATE guard_report_history SET lease = NULL, lease_until = 0 WHERE singleton = 1 AND lease = ?")
         .bind(lease)
@@ -303,7 +303,13 @@ export async function collectHistory({ db, record, now, token, fetcher = fetch }
 }
 
 // At most one D1 read. A live or interrupted sweep is never promotion evidence.
-export async function historyReview({ db, record, now } = {}) {
+export async function historyReview(options) {
+  const { status, cleanWeeks } = await completedHistoryReview(options);
+  return result(status, cleanWeeks);
+}
+
+// Only attach the source time when the entire collection has been verified.
+export async function completedHistoryReview({ db, record, now } = {}) {
   if (!validNow(now)) return result("unavailable");
   const invalid = validRecord(record, now);
   if (invalid) return result(invalid);
@@ -319,7 +325,7 @@ export async function historyReview({ db, record, now } = {}) {
     const windows = completedUtcWeeks(new Date(now));
     const since = Math.max(record.modifiedAt + 1, data.since);
     const relevant = data.reports.filter((r) => r.begin < windows[1][1] && r.end > Math.max(windows[0][0], since));
-    if (relevant.some((r) => r.state === "suspect")) return result("investigate");
+    if (relevant.some((r) => r.state === "suspect")) return { ...result("investigate"), completedAt: data.completed };
     let cleanWeeks = 0;
     for (const [start, end] of windows) {
       if (start < since) continue;
@@ -344,7 +350,7 @@ export async function historyReview({ db, record, now } = {}) {
       )
         cleanWeeks++;
     }
-    return result(cleanWeeks === 2 ? "review" : "insufficient", cleanWeeks);
+    return { ...result(cleanWeeks === 2 ? "review" : "insufficient", cleanWeeks), completedAt: data.completed };
   } catch {
     return result("unavailable");
   }

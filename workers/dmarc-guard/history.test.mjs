@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { publishWeekly, readWeekly, weeklyDue } from "./weekly.mjs";
+import service from "./status.mjs";
 import { collectHistory, historyReview } from "./history.mjs";
 
 const now = Date.parse("2026-10-12T12:00:00Z");
@@ -39,6 +41,7 @@ const entries = [
 function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(new URL("./history.sql", import.meta.url), "utf8"));
+  sqlite.exec(readFileSync(new URL("./weekly.sql", import.meta.url), "utf8"));
   return {
     sqlite,
     prepare(sql) {
@@ -203,5 +206,78 @@ describe("private incremental report history", () => {
       )
     ).toBe("unavailable");
     expect(await review(db, now + 21600000)).toEqual({ status: "insufficient", cleanWeeks: 0 });
+  });
+});
+
+describe("private Cloudflare weekly DMARC report", () => {
+  const due = Date.parse("2026-10-12T13:17:00Z");
+  const monday = Date.parse("2026-10-12T00:00:00Z");
+  const get = (db, path = "/v1/weekly", method = "GET") =>
+    service.fetch(new Request("https://guard.internal" + path, { method }), { GUARD_DB: db });
+
+  it("publishes once at 09:17 New York and projects just the approved fields over the private binding", async () => {
+    const db = database();
+    await seed(db);
+    expect(await publishWeekly({ db, record, now: due - 1 })).toBe("early");
+    expect(await weeklyDue(db, due)).toBe(true);
+    expect(await publishWeekly({ db, record, now: due })).toBe("waiting");
+    expect(await collectHistory({ db, record, now: due, weekly: true, token: "fixture", fetcher: provider().fetcher })).toBe("complete");
+    expect(await publishWeekly({ db, record, now: due })).toBe("published");
+    expect(await weeklyDue(db, due + 60000)).toBe(false);
+    expect(await publishWeekly({ db, record, now: due + 60000 })).toBe("current");
+    const expected = {
+      version: 1, at: due / 1000, periodEnd: monday / 1000, sourceAt: due / 1000,
+      policy: "none", status: "review", cleanWeeks: 2
+    };
+    expect(await readWeekly(db, due)).toEqual(expected);
+    expect(await readWeekly(db, due - 1)).toBeNull();
+    expect(await readWeekly(db, due + 7 * 86400000 - 1)).toEqual(expected);
+    expect(await readWeekly(db, due + 7 * 86400000)).toBeNull();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(due);
+    try {
+      const res = await get(db);
+      expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(await res.json()).toEqual(expected);
+      expect((await get(db, "/v1/weekly?debug=1")).status).toBe(404);
+      expect((await get(db, "/v1/weekly", "POST")).status).toBe(404);
+      expect((await get(database())).status).toBe(503);
+      clock.mockReturnValue(due + 7 * 86400000);
+      expect((await get(db)).status).toBe(503);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("retries a missed publication and distinguishes empty results from a failed or partial sweep", async () => {
+    const db = database();
+    const late = Date.parse("2026-12-25T00:00:00Z");
+    expect(await publishWeekly({ db, record, now: late })).toBe("waiting");
+    expect(await collect(db, provider([]), late)).toBe("complete");
+    expect(await publishWeekly({ db, record: { ...record, modifiedAt: 2 }, now: late })).toBe("waiting");
+    expect(await publishWeekly({ db, record, now: late + 86400001 })).toBe("waiting");
+    db.sqlite.exec("UPDATE guard_report_history SET lease='active'");
+    expect(await publishWeekly({ db, record, now: late })).toBe("waiting");
+    db.sqlite.exec("UPDATE guard_report_history SET lease=NULL");
+    await Promise.all([0, 1].map((n) => publishWeekly({ db, record, now: late + n })));
+    expect(await readWeekly(db, late)).toMatchObject({ status: "insufficient", cleanWeeks: 0 });
+    const winter = Date.parse("2026-12-28T14:17:00Z");
+    expect(await publishWeekly({ db, record, now: winter - 1 })).toBe("early");
+    expect(await collect(db, provider([]), winter)).toBe("complete");
+    expect(await publishWeekly({ db, record, now: winter })).toBe("published");
+    expect(await readWeekly(db, winter)).toMatchObject({ at: winter / 1000, status: "insufficient" });
+  });
+
+  it("never grants clean credit for suspect reports or an unfinished collection", async () => {
+    const db = database();
+    await seed(db, [{ ...row, policy_evaluated_dkim: "fail", policy_evaluated_spf: "fail" }]);
+    const reports = provider(entries, [{ ...row, policy_evaluated_dkim: "fail", policy_evaluated_spf: "fail" }]);
+    expect(await collectHistory({ db, record, now: due, weekly: true, token: "fixture", fetcher: reports.fetcher })).toBe("complete");
+    expect(await publishWeekly({ db, record, now: due })).toBe("published");
+    expect(await readWeekly(db, due)).toMatchObject({ status: "investigate", cleanWeeks: 0 });
+    const pending = database();
+    await seed(pending);
+    pending.sqlite.exec("UPDATE guard_report_history SET data=json_set(data,'$.pending',json('{}'))");
+    expect(await publishWeekly({ db: pending, record, now: due })).toBe("waiting");
+    expect(await readWeekly(pending, due)).toBeNull();
   });
 });
