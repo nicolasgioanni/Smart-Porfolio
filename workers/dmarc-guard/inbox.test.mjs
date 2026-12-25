@@ -41,10 +41,14 @@ beforeAll(async () => {
   }));
   await runtime.ready;
   db = await runtime.getD1Database("INBOX_DB");
+  await applySchema();
+}, 20000);
+
+async function applySchema() {
   const schema = await readFile(new URL("./inbox.sql", import.meta.url), "utf8");
   for (const statement of schema.replace(/^--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean))
     await db.prepare(statement).run();
-}, 20000);
+}
 beforeEach(async () => { await db.prepare("DELETE FROM inbox_reports").run(); });
 afterAll(async () => { await runtime?.dispose(); });
 
@@ -68,17 +72,21 @@ function attached(bytes, type = "application/gzip") {
     "Content-Type: text/plain", "", "Summary", "--part", "Content-Type: " + type,
     "Content-Transfer-Encoding: base64", "", bytes.toString("base64"), "--part--", ""].join("\r\n");
 }
-async function receive(wire, at = now, to = reportAddress) {
-  const result = await runtime.dispatchFetch("https://inbox.invalid/", {
+function dispatch(wire, at = now, to = reportAddress) {
+  return runtime.dispatchFetch("https://inbox.invalid/", {
     method: "POST", body: JSON.stringify({ wire, to, now: at })
   });
+}
+async function receive(wire, at, to) {
+  const result = await dispatch(wire, at, to);
   expect(result.status).toBe(200);
   return result.json();
 }
 const rows = async () => (await db.prepare("SELECT * FROM inbox_reports ORDER BY domain").all()).results;
+const windows = async () => (await db.prepare("SELECT * FROM inbox_windows ORDER BY digest").all()).results;
 
 describe("isolated aggregate report mailbox", () => {
-  it("accepts XML, MIME gzip and single-member ZIP for the scoped domains with only deduplicated counts in D1", async () => {
+  it("stores only deduplicated counts and inclusive UTC windows from XML, MIME gzip and single-member ZIP", async () => {
     expect(Object.keys(worker)).toEqual(["email"]);
     expect(await receive(direct(xml()))).toBe(true);
     expect(await receive(attached(gzipSync(xml())))).toBe(false);
@@ -90,12 +98,60 @@ describe("isolated aggregate report mailbox", () => {
     for (const record of reports) expect(record).toEqual({
       received_at: now, domain: record.domain, messages: 6, failures: 1, digest: expect.stringMatching(/^[a-f0-9]{64}$/)
     });
+    expect(await windows()).toEqual(reports.map(({ digest }) => digest).sort().map((digest) => ({
+      digest, begin_utc: Date.parse("2026-12-24T00:00:00Z") / 1000, end_utc: Date.parse("2026-12-24T23:59:59Z") / 1000
+    })));
+  });
+  it("preserves pre-migration counts with unknown dates even on replay", async () => {
+    const wire = direct(xml());
+    expect(await receive(wire)).toBe(true);
+    const reports = await rows();
+    await db.prepare("DROP TABLE inbox_windows").run();
+    await applySchema();
+    await applySchema();
+    expect(await receive(wire, now + day)).toBe(false);
+    expect(await rows()).toEqual(reports);
+    expect(await windows()).toEqual([]);
+    expect(await receive(direct(xml(domain, now + day)), now + day)).toBe(true);
+    expect(await rows()).toHaveLength(2);
+    expect(await windows()).toHaveLength(1);
+  });
+  it("keeps the first interval across concurrent duplicates and conflicting resubmissions", async () => {
+    const wire = direct(xml());
+    expect((await Promise.all([receive(wire), receive(wire)])).sort()).toEqual([false, true]);
+    const original = await windows();
+    expect(original).toHaveLength(1);
+    const changed = wire.replace(/<begin>\d+<\/begin>/, `<begin>${original[0].begin_utc + 60}</begin>`);
+    expect(await receive(changed)).toBe(false);
+    expect(await windows()).toEqual(original);
+    expect(await rows()).toHaveLength(1);
+  });
+  it("preserves the per-domain limit without storing unmatched windows", async () => {
+    await db.prepare(`WITH RECURSIVE items(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM items WHERE i<1000)
+      INSERT INTO inbox_reports SELECT printf('%064x',i),?,?,1,0 FROM items`).bind(domain, now).run();
+    expect(await receive(direct(xml()))).toBe(false);
+    expect(await windows()).toEqual([]);
+    expect(await receive(direct(xml("lab." + domain)))).toBe(true);
+    expect(await windows()).toHaveLength(1);
+  });
+  it("rolls back the report if the matching window cannot be stored", async () => {
+    expect(await receive(direct(xml()))).toBe(true);
+    const reports = await rows();
+    await db.prepare("CREATE UNIQUE INDEX test_window_conflict ON inbox_windows(end_utc)").run();
+    try {
+      expect((await dispatch(direct(xml("lab." + domain)))).status).toBe(500);
+      expect(await rows()).toEqual(reports);
+      expect(await windows()).toHaveLength(1);
+    } finally {
+      await db.prepare("DROP INDEX test_window_conflict").run();
+    }
   });
   it("accepts namespaced reports and prunes stale rows on receipt", async () => {
     expect(await receive(direct(xml().replace("<feedback>", '<feedback xmlns="urn:ietf:params:xml:ns:dmarc-2.0">')))).toBe(true);
     const later = now + 31 * day;
     expect(await receive(direct(xml(domain, later)), later)).toBe(true);
     expect((await rows()).map((r) => r.received_at)).toEqual([later]);
+    expect((await windows()).map((r) => r.end_utc)).toEqual([later / 1000 - 3601]);
   });
   it("requires the exact envelope recipient and Cloudflare's first aligned authentication result", async () => {
     const wire = direct(xml());
@@ -115,11 +171,15 @@ describe("isolated aggregate report mailbox", () => {
     expect(await receive(attached(Buffer.from([31, 139, 8])))).toBe(false);
     for (const body of [
       xml("mail." + domain), xml(domain, now - 31 * day), xml(domain, now + day), xml().slice(0,-1),
+      xml().replace(/<begin>\d+/, `<begin>${now / 1000}`),
+      xml().replace(/<begin>\d+/, `<begin>${(now - 8 * day) / 1000}`),
+      xml().replace("</end>", ".5</end>"),
       xml().replace("<feedback>", "<!DOCTYPE feedback SYSTEM 'https://example.org/disallowed'><feedback>"),
       xml().replace("</domain>", "</domain><domain>example.org</domain>"),
       xml().replace("<count>3", "<count>1000001"), xml().replace("<spf>fail", "<spf>unknown"),
       xml().replace("<report_id>", "<report_id><test/>")
     ]) expect(await receive(direct(body))).toBe(false);
     expect(await rows()).toEqual([]);
+    expect(await windows()).toEqual([]);
   });
 });

@@ -85,13 +85,13 @@ function attachment(top) {
 export async function acceptAggregate(message, env, now = Date.now()) {
   if (message.to !== reportAddress || !Number.isSafeInteger(message.rawSize) ||
     message.rawSize < 1 || message.rawSize > maxWire) return false;
-  let domain, messages, failures, digest;
+  let domain, messages, failures, begin, end, digest;
   try {
     const raw = await boundedBytes(message.raw, maxWire);
     const top = splitPart(new TextDecoder("utf-8", { fatal: true }).decode(raw));
     const sender = reporter(top.headers);
     const report = summarize(await unpack(attachment(top)), now);
-    ({ domain, messages, failures } = report);
+    ({ domain, messages, failures, begin, end } = report);
     const identity = new TextEncoder().encode(JSON.stringify([domain, sender, report.id]));
     const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", identity));
     digest = Array.from(hash, (v) => v.toString(16).padStart(2, "0")).join("");
@@ -106,7 +106,11 @@ export async function acceptAggregate(message, env, now = Date.now()) {
     db.prepare("DELETE FROM inbox_reports WHERE received_at < ?").bind(now - retention),
     db.prepare(`INSERT OR IGNORE INTO inbox_reports(digest,domain,received_at,messages,failures)
       SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM inbox_reports WHERE domain=?) < 1000`)
-      .bind(digest, domain, now, messages, failures, domain)
+      .bind(digest, domain, now, messages, failures, domain),
+    // Only a newly accepted report can supply dates. Keep this immediately
+    // after the insert in the same batch so duplicates cannot backfill history.
+    db.prepare("INSERT INTO inbox_windows(digest,begin_utc,end_utc) SELECT ?,?,? WHERE changes()=1")
+      .bind(digest, begin, end)
   ]);
   return inserted.meta.changes === 1;
 }
