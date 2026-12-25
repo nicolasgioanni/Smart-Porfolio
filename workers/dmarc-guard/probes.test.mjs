@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { sendProbe } from "./probes.mjs";
+import { describe, expect, it, vi } from "vitest";
+import worker, { sendProbe } from "./probes.mjs";
 import { acceptProbe, fingerprint, mailbox } from "./mailbox.mjs";
 
 const now = Date.parse("2026-10-12T00:00:00Z");
@@ -178,6 +178,29 @@ describe("private controlled delivery probes", () => {
     expect(await send(f, now + 17 * 3600000)).toBe("idle");
     expect(f.requests).toHaveLength(5);
     expect(f.db.sqlite.prepare("SELECT COUNT(*) AS count FROM guard_probes").get().count).toBe(5);
+  });
+  it("keeps the existing probes first and sends to the owner only on a separate idle tick", async () => {
+    const f = fixture();
+    f.db.sqlite.exec(readFileSync(new URL("./external.sql", import.meta.url), "utf8"));
+    f.env.EXTERNAL_ENABLED = "true";
+    f.env.EXTERNAL_TO = "synthetic" + "@gmail.com";
+    f.env.REPORT_STATUS = { fetch: async () => Response.json({ gap: "waiting" }) };
+    const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.stubGlobal("fetch", f.fetcher);
+    try {
+      for (const minutes of [0, 15, 30, 480]) {
+        vi.setSystemTime(now + minutes * 60000);
+        await worker.scheduled({}, f.env);
+      }
+      expect(f.requests.map(({ body }) => body.to)).toEqual([[mailbox], [f.env.EXTERNAL_TO], [mailbox]]);
+      expect(f.db.sqlite.prepare("SELECT COUNT(*) AS n FROM guard_sends").get().n).toBe(2);
+      expect(f.db.sqlite.prepare("SELECT COUNT(*) AS n FROM external_mail").get().n).toBe(1);
+      expect(JSON.stringify(logs.mock.calls)).not.toContain(f.env.EXTERNAL_TO);
+    } finally {
+      logs.mockRestore();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
   });
   it("does not retry an uncertain send or follow provider redirects", async () => {
     const f = fixture();

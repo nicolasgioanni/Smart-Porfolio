@@ -1,6 +1,6 @@
 import { deliveryRetention, pruneDeliveryEvidence } from "./delivery.mjs";
 import { createEmailMessages, createVerificationEmailMessage } from "../../functions/_shared/contact/delivery.ts";
-import { getJson } from "../../scripts/observability/http.mjs";
+import { sendMonitorEmail, externalTick } from "./external.mjs";
 import { contactFrom, fingerprint, mailbox, validSender } from "./mailbox.mjs";
 
 const HOUR = 3600000;
@@ -73,28 +73,13 @@ export async function sendProbe(env, { now = Date.now(), fetcher = fetch } = {})
     .bind(slot, await fingerprint(nonce), kind, now)
     .run();
   if (claim.meta?.changes !== 1) return "idle";
-  const response = await getJson({
-    url: "https://api.resend.com/emails",
-    headers: {
-      Authorization: "Bearer " + env.PROBE_RESEND_KEY,
-      "Content-Type": "application/json",
-      "Idempotency-Key": "portfolio-authentication-probe/" + slot
-    },
-    fetcher: (url, options) =>
-      fetcher(url, {
-        ...options,
-        method: "POST",
-        body: JSON.stringify(content(kind, contactFrom(env.GUARD_FROM), nonce, now))
-      }),
-    redirect: "manual",
-    timeout: 8000,
-    maxBytes: 4096,
-    contentType: /^application\/json(?:;|$)/i,
-    acceptResponse: (r) => r.status === 200
-  });
-  if (typeof response?.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(response.id))
-    throw Error("No send identifier");
-  const digest = await fingerprint(response.id);
+  const id = await sendMonitorEmail(
+    env.PROBE_RESEND_KEY,
+    content(kind, contactFrom(env.GUARD_FROM), nonce, now),
+    "portfolio-authentication-probe/" + slot,
+    fetcher
+  );
+  const digest = await fingerprint(id);
   await db.batch([
     db.prepare("INSERT INTO guard_sends (id,kind,sent_at,probe) VALUES(?,?,?,1)").bind(digest, kind, now),
     db.prepare("UPDATE guard_probes SET send_id=? WHERE slot=? AND send_id IS NULL").bind(digest, slot)
@@ -110,7 +95,13 @@ export default {
         if (!(await pruneDeliveryEvidence({ db: env.EVIDENCE_DB, now }))) throw Error();
         await env.EVIDENCE_DB.prepare("DELETE FROM guard_probes WHERE created<?").bind(before).run();
       }
-      console.log(JSON.stringify({ probe: await sendProbe(env, { now }) }));
+      // Prioritize all existing challenge and confirmation slots. An external
+      // message can never spend the budget required by this tick's path check.
+      const probe = await sendProbe(env, { now });
+      console.log(JSON.stringify({ probe }));
+      if (env.EXTERNAL_ENABLED !== undefined) {
+        console.log(JSON.stringify({ external: await externalTick(env, { now, busy: probe !== "idle" }) }));
+      }
     } catch {
       throw Error("Controlled delivery check unavailable");
     }
