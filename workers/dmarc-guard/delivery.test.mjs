@@ -3,7 +3,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac } from "node:crypto";
-import worker, { deliveredProbe, deliveryEvidence, pruneDeliveryEvidence } from "./delivery.mjs";
+import worker, { deliveredProbe, deliveryEvidence, pruneDeliveryEvidence, externalSendId } from "./delivery.mjs";
 
 const now = Date.parse("2026-10-05T15:00:00Z"),
   from = "contact@mail.nicolasmgioanni.dev";
@@ -15,6 +15,7 @@ afterEach(() => vi.useRealTimers());
 function fixture() {
   const sql = new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("./delivery.sql", import.meta.url), "utf8"));
+  sql.exec(readFileSync(new URL("./external.sql", import.meta.url), "utf8"));
   const db = {
     prepare(query) {
       return {
@@ -201,5 +202,39 @@ describe("signed private delivery evidence", () => {
     sql.prepare("INSERT INTO guard_sends VALUES (?,?,?,1)").run(id, "verification", now - 10000);
     expect(await post(env, event("email.delivered", "probe"), "wrong-dest")).toBe(200);
     expect(await deliveredProbe({ db, id })).toBe(false);
+  });
+  it("binds external outcomes to signed id and recipient, isolated from promotion and rollback", async () => {
+    vi.setSystemTime(now);
+    const { env, sql, db } = fixture();
+    const id = "external-test-1";
+    const to = "test@example.com";
+    const outcome = event("email.delivered", id, { to: [to] });
+    const signedId = await externalSendId(id, to);
+    const row = () => sql.prepare("SELECT * FROM external_mail").get();
+    const sent = event("email.sent", id, { to: [to], subject: "[Portfolio] Daily email authentication check" });
+    expect(await post(env, sent)).toBe(200);
+    expect(await post(env, outcome, "early")).toBe(503);
+    sql.prepare("INSERT INTO external_mail(kind,day,sent_at,send_id) VALUES ('probe',?,?,?)")
+      .run(Math.floor(now / 86400000), now - 10000, signedId);
+    expect(await post(env, outcome, "unsigned", { signature: "v1,none" })).toBe(401);
+    expect(await post(env, event("email.delivered", id), "other_destination")).toBe(503);
+    expect(await post(env, event("email.delivered", "other", { to: [to] }), "other_provider_id")).toBe(503);
+    expect(row().delivered_at).toBeNull();
+    expect(await post(env, outcome, "early")).toBe(200);
+    expect(await post(env, outcome, "early")).toBe(200);
+    expect(row().delivered_at).toBe(now - 1000);
+    expect(row().failed_at).toBeNull();
+    const bounced = event("email.bounced", id, {
+      to: [to],
+      bounce: { type: "Permanent", message: "550 5.7.26 DMARC policy rejected" }
+    });
+    expect(await post(env, bounced, "bounce")).toBe(200);
+    expect(row().failed_at).toBe(now - 1000);
+    expect(JSON.stringify(row())).not.toContain(to);
+    expect(JSON.stringify(row())).not.toContain(id);
+    expect(await deliveredProbe({ db, id: signedId })).toBe(false);
+    expect(sql.prepare("SELECT * FROM guard_sends").all()).toEqual([]);
+    expect(sql.prepare("SELECT * FROM guard_delivery_events").all()).toEqual([]);
+    expect(await deliveryEvidence({ db, now, record })).toEqual({ failures: 0, incidentAt: null });
   });
 });

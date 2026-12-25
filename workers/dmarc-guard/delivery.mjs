@@ -159,6 +159,28 @@ function classify(event, from, now) {
   return { id: data.email_id, at, outcome: dmarc ? "dmarc" : "bounce" };
 }
 
+// Bind an external delivery to its exact recipient without storing an address,
+// giving the webhook a recipient secret or matching a guard message identifier.
+export const externalSendId = (id, to) => hex(JSON.stringify([id, to]));
+
+async function recordExternal(db, event, to, now) {
+  const delivered = event.outcome === "delivered";
+  const result = await db
+    .prepare(
+      `UPDATE external_mail SET delivered_at=COALESCE(delivered_at,?), failed_at=COALESCE(failed_at,?)
+      WHERE send_id=? AND sent_at BETWEEN ? AND ?`
+    )
+    .bind(
+      delivered ? event.at : null,
+      delivered ? null : event.at,
+      await externalSendId(event.id, to),
+      now - deliveryRetention,
+      event.at + 120000
+    )
+    .run();
+  return result?.meta?.changes === 1;
+}
+
 export default {
   async fetch(request, env) {
     if (new URL(request.url).pathname !== "/resend") return reply(404);
@@ -209,7 +231,9 @@ export default {
           )
           .bind(eventHash, id)
           .first();
-        return reply(known ? 200 : 503); // Missing send can be retried after registration.
+        if (known) return reply(200);
+        // Unknown sends may be signed events arriving before registration.
+        return reply((await recordExternal(db, event, payload.data.to[0], now)) ? 200 : 503);
       }
       // Bounded age retention; no message body, address or diagnostic is persisted.
       if (!(await pruneDeliveryEvidence({ db, now }))) return reply(503);
