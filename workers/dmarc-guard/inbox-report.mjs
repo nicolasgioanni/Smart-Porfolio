@@ -153,5 +153,5 @@ export function summarize(bytes, now) {
     ![report.begin, report.end].every((s) => /^\d{10}$/.test(s)) ||
     end < begin || end - begin > 7 * 86400 || end * 1000 > now + 300000 ||
     end * 1000 < now - 30 * 86400000) invalid();
-  return { domain, id: report.id, messages, failures };
+  return { domain, id: report.id, messages, failures, begin, end };
 }
